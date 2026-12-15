@@ -11,6 +11,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\OfficeCopilot.Agent.Abstractions\OfficeCopilot.Agent.Abstractions.csproj" />
+    <ProjectReference Include="..\OfficeCopilot.Documents.Markdown\OfficeCopilot.Documents.Markdown.csproj" />
     <ProjectReference Include="..\OfficeCopilot.OpenXml.Core\OfficeCopilot.OpenXml.Core.csproj" />
     <ProjectReference Include="..\OfficeCopilot.OpenXml.Word\OfficeCopilot.OpenXml.Word.csproj" />
     <ProjectReference Include="..\OfficeCopilot.OpenXml.Excel\OfficeCopilot.OpenXml.Excel.csproj" />

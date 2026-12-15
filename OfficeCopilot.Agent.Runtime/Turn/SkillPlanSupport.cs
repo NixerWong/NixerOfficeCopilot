@@ -169,6 +169,7 @@ namespace OfficeCopilot.Agent.Runtime.Turn
         private static readonly string[] BuiltInFileToolPrefixes =
         {
             "openxml_file_",
+            "office_file_",
             "excel_file_",
             "word_file_",
             "ppt_file_"
@@ -182,7 +183,7 @@ namespace OfficeCopilot.Agent.Runtime.Turn
                 && string.Equals(toolName.Trim(), ReferenceContentToolName, StringComparison.OrdinalIgnoreCase);
 
         /// <summary>
-        /// 文件级 Open XML 工具（openxml_file_* / excel_file_* / word_file_* / ppt_file_*）按文件路径工作，
+        /// 文件级 Open XML 工具（openxml_file_* / office_file_* / excel_file_* / word_file_* / ppt_file_*）按文件路径工作，
         /// 是跨宿主操作 Office 文件的基础能力，不应因当前命中的领域技能白名单而消失。
         /// </summary>
         public static bool IsBuiltInFileTool(string toolName)

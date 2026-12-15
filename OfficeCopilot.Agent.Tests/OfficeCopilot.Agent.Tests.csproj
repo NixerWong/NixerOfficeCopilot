@@ -58,7 +58,7 @@
     <Reference Include="System.Windows.Forms" />
     <!-- Broker 信封的线格式即 System.Text.Json 默认序列化，测试需直接引用同一版本。 -->
     <Reference Include="System.Text.Json">
-      <HintPath>..\packages\System.Text.Json.10.0.7\lib\net462\System.Text.Json.dll</HintPath>
+      <HintPath>..\packages\System.Text.Json.10.0.16\lib\net462\System.Text.Json.dll</HintPath>
       <Private>True</Private>
     </Reference>
     <Reference Include="System.Memory">
@@ -67,7 +67,7 @@
     </Reference>
     <!-- System.Text.Json 10.x 在 net472 上依赖 System.IO.Pipelines；packages.config 工程不会自动带入。 -->
     <Reference Include="System.IO.Pipelines">
-      <HintPath>..\packages\System.IO.Pipelines.10.0.7\lib\net462\System.IO.Pipelines.dll</HintPath>
+      <HintPath>..\packages\System.IO.Pipelines.10.0.16\lib\net462\System.IO.Pipelines.dll</HintPath>
       <Private>True</Private>
     </Reference>
     <!-- 装配根冒烟测试需要 IServiceCollection；packages.config 工程不继承 ProjectReference 的传递包引用。 -->
@@ -93,7 +93,7 @@
       <Private>True</Private>
     </Reference>
     <Reference Include="Microsoft.Bcl.AsyncInterfaces">
-      <HintPath>..\packages\Microsoft.Bcl.AsyncInterfaces.10.0.7\lib\net462\Microsoft.Bcl.AsyncInterfaces.dll</HintPath>
+      <HintPath>..\packages\Microsoft.Bcl.AsyncInterfaces.10.0.16\lib\net462\Microsoft.Bcl.AsyncInterfaces.dll</HintPath>
       <Private>True</Private>
     </Reference>
     <Reference Include="System.Threading.Tasks.Extensions, Version=4.2.4.0, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51, processorArchitecture=MSIL">
@@ -219,6 +219,10 @@
       <Project>{A2C16183-9082-401B-B532-2FBC02F3C6FE}</Project>
       <Name>OfficeCopilot.OpenXml.Core</Name>
     </ProjectReference>
+    <ProjectReference Include="..\OfficeCopilot.OpenXml.Tools\OfficeCopilot.OpenXml.Tools.csproj">
+      <Project>{E4414FAA-5C7C-43C4-93B9-E074EFA37C7F}</Project>
+      <Name>OfficeCopilot.OpenXml.Tools</Name>
+    </ProjectReference>
     <ProjectReference Include="..\OfficeCopilot.Panel.WebView\OfficeCopilot.Panel.WebView.csproj">
       <Project>{B4EA3B71-31D7-463D-AF52-5934C80C1A04}</Project>
       <Name>OfficeCopilot.Panel.WebView</Name>
@@ -256,6 +260,8 @@
     <Compile Include="HostBridge\PowerPointDeckBuildProtectionTests.cs" />
     <Compile Include="References\GetReferenceContentToolTests.cs" />
     <Compile Include="References\AttachmentContextPersistenceTests.cs" />
+    <Compile Include="OpenXml\OfficeFileToolCatalogTests.cs" />
+    <Compile Include="OpenXml\OfficeFileReadToolTests.cs" />
     <Compile Include="Security\PermissionGateTests.cs" />
     <Compile Include="Persistence\InMemoryConversationStoreTests.cs" />
     <Compile Include="Persistence\JsonlConversationStoreTests.cs" />

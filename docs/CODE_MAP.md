@@ -79,7 +79,7 @@
 | | OfficeCopilot.Agent.Broker | 17 | 2423 | SDK | net472 |
 | | OfficeCopilot.Agent.Planning | 14 | 2311 | SDK | netstandard2.0 |
 | | OfficeCopilot.Agent.Persistence | 8 | 1494 | SDK | net472 |
-| **L5 · 能力扩展** | OfficeCopilot.OpenXml.Tools | 26 | 1893 | SDK | net472 |
+| **L5 · 能力扩展** | OfficeCopilot.OpenXml.Tools | 34 | 2313 | SDK | net472 |
 | | OfficeCopilot.OpenXml.Excel | 9 | 1587 | SDK | netstandard2.0 |
 | | OfficeCopilot.OpenXml.Word | 5 | 1569 | SDK | netstandard2.0 |
 | | OfficeCopilot.OpenXml.PowerPoint | 7 | 1184 | SDK | netstandard2.0 |
@@ -238,14 +238,14 @@ SKILL.md 解析/加载在 `OfficeCopilot.Skills`（`BuiltInSkillLoader` / `FileS
 | `Tools/Registration/`（4/361） | `ExcelBuiltInToolCatalog.cs`(212) |
 | `Tools/Common/`（3/331） | `ExcelToolRequestNormalizer.cs`(234)、`ExcelToolBase.cs`(58) |
 
-**Word**（37 文件 / 4424 行 · 29 个工具）：`WordHostAdapter.cs`(1901) + `Tools/{Context,Read,Write,Navigation,Advanced,File,Common,Registration}/`，工具多为 50–135 行。
+**Word**（34 文件 / 4300 行 · 25 个工具）：`WordHostAdapter.cs`(1901) + `Tools/{Context,Read,Write,Navigation,Advanced,Common,Registration}/`，工具多为 50–135 行；文件级 `word_file_*` 已迁入 `OpenXml.Tools` 共享目录。
 
 **PowerPoint**（8 文件 / 759 行 · 2 个工具）：`PowerPointHostAdapter.cs`(392) + `Tools/Context/` 2 个工具。**能力覆盖面远小于 Excel/Word**（属功能排期，非架构缺陷）。
 
 **三宿主共享**：`Host.Abstractions` 的 `ICopilotHostAdapter` / `IExcelToolHost` / `IToolConfirmationHandler`；
 工具目录组装统一走 `ToolCatalogBuilder` / `ToolCatalogOptions` / `ToolRegistrationOptions`。
 
-**离线 OpenXml 工具**（不依赖 Office 进程）：`OpenXml.Core`（`IDocumentEngine` / `DocumentEngineRegistry`）+ `OpenXml.{Word,Excel,PowerPoint}` + `OpenXml.Tools`（工具封装 26 文件/1893）。
+**离线 OpenXml 工具**（不依赖 Office 进程）：`OpenXml.Core`（`IDocumentEngine` / `DocumentEngineRegistry`）+ `OpenXml.{Word,Excel,PowerPoint}` + `OpenXml.Tools`（工具封装 34 文件/2313；`OfficeFileToolCatalog` 统一创建三宿主共享的 29 个文件级工具，含 `OfficeFileReadTool` 与迁移后的 `WordFile*Tool`）。
 
 ### 持久化 / 设置 / 日志 / MCP / 记忆
 

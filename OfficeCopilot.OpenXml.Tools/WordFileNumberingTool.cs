@@ -4,7 +4,7 @@ using Newtonsoft.Json;
 using OfficeCopilot.Agent.Abstractions;
 using OfficeCopilot.OpenXml.Word;
 
-namespace OfficeCopilot.Host.Word.Tools
+namespace OfficeCopilot.OpenXml.Tools
 {
     /// <summary>Creates a multi-level numbering list definition in a .docx file.</summary>
     public sealed class WordFileNumberingTool : WordFileToolBase
@@ -13,9 +13,9 @@ namespace OfficeCopilot.Host.Word.Tools
         {
             Name = "word_file_numbering",
             DisplayName = "Create Numbering List",
-            Description = "Creates a multi-level numbering list definition (abstractNum + num) in a .docx file and optionally applies it to a paragraph.",
+            Description = "Creates a multi-level numbering list definition (abstractNum + num) in a .docx file by path and optionally applies it to a paragraph. The file does not need to be open in Office.",
             SourceKind = ToolSourceKind.BuiltIn,
-            SourceName = "Word",
+            SourceName = "OpenXml",
             IsReadOnly = false,
             RequiresConfirmation = true,
             InputSchemaJson = "{\"type\":\"object\",\"properties\":{\"filePath\":{\"type\":\"string\",\"description\":\"Path to the .docx file.\"},\"format\":{\"type\":\"string\",\"description\":\"Number format: decimal, bullet, lowerRoman, upperRoman, lowerLetter, upperLetter... Default decimal.\"},\"type\":{\"type\":\"string\",\"description\":\"hybridMultilevel | multilevel | singleLevel.\"},\"name\":{\"type\":\"string\",\"description\":\"Optional list name.\"},\"start\":{\"type\":\"integer\",\"description\":\"Level-0 start value. Default 1.\"},\"applyToParagraph\":{\"type\":\"integer\",\"description\":\"Optional 0-based body paragraph index to apply the numbering to.\"}},\"required\":[\"filePath\"],\"additionalProperties\":false}"
@@ -43,7 +43,7 @@ namespace OfficeCopilot.Host.Word.Tools
                 };
 
                 int numId;
-                using (var engine = new WordDocumentEngine(filePath, true))
+                using (var engine = OpenEngine(filePath, true))
                 {
                     numId = engine.AddNumberingList(options);
 

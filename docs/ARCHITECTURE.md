@@ -102,7 +102,7 @@
 | OfficeCopilot.Host.Abstractions | 23 | 2527 | v4.7.2 | legacy |
 | OfficeCopilot.Agent.Broker | 18 | 2318 | net472 | SDK |
 | OfficeCopilot.Agent.Planning | 14 | 1952 | netstandard2.0 | SDK |
-| OfficeCopilot.OpenXml.Tools | 26 | 1706 | net472 | SDK |
+| OfficeCopilot.OpenXml.Tools | 34 | 2313 | net472 | SDK |
 | OfficeCopilot.Agent.Client | 35 | 2190 | netstandard2.0 | SDK |
 | OfficeCopilot.Eval | 7 | 2517 | net472 | legacy |
 | **NixerExcelCopilot** | **9** | **1520** | **v4.7.2** | **legacy (VSTO)** |
@@ -237,7 +237,7 @@ graph TB
 | `OfficeCopilot.Skills/` | SKILL.md 解析与加载（内置 / 用户目录）。用户技能位于共享根 `%APPDATA%\NixerOfficeCopilot\skills\` 下的宿主子目录 `excel\`、`word\`、`powerpoint\`，各宿主互不可见 | `BuiltInSkillLoader`、`FileSystemSkillLoader`、`SkillFrontmatter`、`SkillStorageLocations` |
 | `OfficeCopilot.Memory/` | 文件系统长期记忆 | `FileSystemMemoryStore`、`MemoryTreeNode` |
 | `OfficeCopilot.Mcp/` | MCP 服务器连接与工具发现 | `McpRegistry`、`NuGetMcpClient`、`McpToolNaming` |
-| `OfficeCopilot.OpenXml.*/` | 不依赖 Office 进程的文件级读写（Core / Word / Excel / PowerPoint / Tools） | `IDocumentEngine`、`DocumentEngineRegistry`、`ExcelFile*Tool`、`PowerPointFile*Tool` |
+| `OfficeCopilot.OpenXml.*/` | 不依赖 Office 进程的文件级读写（Core / Word / Excel / PowerPoint / Tools）；`OpenXml.Tools` 的 `OfficeFileToolCatalog` 为三宿主提供同一套 29 个文件级工具（`office_file_read`、`openxml_file_*`、`excel_file_*`、`ppt_file_*`、`word_file_*`） | `IDocumentEngine`、`DocumentEngineRegistry`、`OfficeFileToolCatalog`、`OfficeFileReadTool`、`WordFile*Tool` |
 | `OfficeCopilot.Settings*/` | 配置模型、JSON 持久化、WinForms 配置界面 | `OfficeCopilotSettings`(972行)、`JsonSettingsStore`、`fmConfig`、`fmMcpEditor` |
 | `OfficeCopilot.Diagnostics/` | 文件日志、Debug 输出、模型会话转录 | `OfficeCopilotDiagnostics`、`FileLoggerProvider`、`IModelTranscriptLogger` |
 
@@ -1148,7 +1148,7 @@ PowerPoint 并非“没开发内置工具”，而是**工具目录那一层没�
 | 来源 | 数量 | 说明 |
 |---|---|---|
 | `OfficeCopilot.Host.PowerPoint` 自有 | 2 | `PowerPointGetActivePresentationTool`、`PowerPointGetSelectionTool`，均为只读 |
-| `OfficeCopilot.OpenXml.Tools` 共享库 | 12 | 按文件路径操作 .pptx 的 OpenXML 工具，Excel/Word 也在用 |
+| `OfficeCopilot.OpenXml.Tools` 共享库 | 29 | 通过 `OfficeFileToolCatalog` 在 Excel/Word/PowerPoint 三宿主统一注册：`office_file_read`、`openxml_file_*`、`excel_file_*`、`ppt_file_*`、`word_file_*` |
 
 Excel/Word 的目录有 `CreateGroupTools` → `ApplyMetadata`，**在构建目录时给每个工具盖上
 `ToolMetadataKeys.GroupName` 戳**（所以共享的 `ExcelFile*` 工具能归进 `excel.file` 组）；

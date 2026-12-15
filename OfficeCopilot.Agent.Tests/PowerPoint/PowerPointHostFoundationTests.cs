@@ -135,6 +135,9 @@ namespace OfficeCopilot.Agent.Tests.PowerPoint
             CollectionAssert.Contains(names, PowerPointToolNames.ReadSlide);
             CollectionAssert.Contains(names, PowerPointToolNames.ListBackups);
             CollectionAssert.Contains(names, PowerPointToolNames.RestoreBackup);
+            CollectionAssert.Contains(names, "office_file_read");
+            CollectionAssert.Contains(names, "word_file_toc");
+            CollectionAssert.Contains(names, "excel_file_read_range");
             Assert.IsFalse(names.Any(n => n.StartsWith("powerpoint_", StringComparison.OrdinalIgnoreCase)));
 
             foreach (var definition in definitions)

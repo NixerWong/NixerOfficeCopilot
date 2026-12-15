@@ -391,6 +391,8 @@ namespace OfficeCopilot.Agent.Runtime.Turn
 
             return "Tool selection constraints: Use official native tools (`excel_*`, `word_*`, `ppt_*`, or `host.*`) for any reads or edits to the current Office document. "
                 + "These tools provide backup, confirmation, and rollback safeguards.\n"
+                + "- For uploaded attachments use `get_reference_content` with the attachment referenceId.\n"
+                + "- For Office files on disk or cross-format file work, use the shared path-based tools: `office_file_read` to read any supported format, `office_file_*` / `openxml_file_*` / `excel_file_*` / `word_file_*` / `ppt_file_*` to validate, create, merge or edit files by path. They do not require the file to be open in Office.\n"
                 + "- Never use `runtime.powershell` or another code-execution tool to connect to Office COM objects, such as `Marshal.GetActiveObject` or `New-Object -ComObject Excel.Application`. "
                 + "That bypasses all safety gates and cannot be undone.\n"
                 + "- Use `runtime.powershell` only for local file-system or process tasks unrelated to the current document.\n"

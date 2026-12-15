@@ -2,9 +2,8 @@ using System;
 using System.Threading.Tasks;
 using Newtonsoft.Json;
 using OfficeCopilot.Agent.Abstractions;
-using OfficeCopilot.OpenXml.Word;
 
-namespace OfficeCopilot.Host.Word.Tools
+namespace OfficeCopilot.OpenXml.Tools
 {
     /// <summary>Regenerates every TOC field in a .docx file from its headings.</summary>
     public sealed class WordFileTocTool : WordFileToolBase
@@ -13,9 +12,9 @@ namespace OfficeCopilot.Host.Word.Tools
         {
             Name = "word_file_toc",
             DisplayName = "Rebuild Table Of Contents",
-            Description = "Regenerates every TOC field in a .docx file from its headings, with hyperlinks and PAGEREF fields.",
+            Description = "Regenerates every TOC field in a .docx file by path from its headings, with hyperlinks and PAGEREF fields. The file does not need to be open in Office.",
             SourceKind = ToolSourceKind.BuiltIn,
-            SourceName = "Word",
+            SourceName = "OpenXml",
             IsReadOnly = false,
             RequiresConfirmation = true,
             InputSchemaJson = "{\"type\":\"object\",\"properties\":{\"filePath\":{\"type\":\"string\",\"description\":\"Path to the .docx file.\"}},\"required\":[\"filePath\"],\"additionalProperties\":false}"
@@ -34,7 +33,7 @@ namespace OfficeCopilot.Host.Word.Tools
                     return Task.FromResult(Fail(request, "filePath is required.", "word.file_toc_invalid_arguments"));
                 }
 
-                using (var engine = new WordDocumentEngine(filePath, true))
+                using (var engine = OpenEngine(filePath, true))
                 {
                     engine.RegenerateAllTocs();
                     engine.Save();

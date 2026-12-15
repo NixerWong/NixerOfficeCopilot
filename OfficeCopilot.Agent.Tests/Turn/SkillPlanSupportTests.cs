@@ -219,15 +219,18 @@ namespace OfficeCopilot.Agent.Tests.Turn
             var createTool = Tool("openxml_file_create", isReadOnly: false, riskLevel: "high");
             var pptFileTool = Tool("ppt_file_read_text", isReadOnly: true, riskLevel: "low");
             var wordFileTool = Tool("word_file_toc", isReadOnly: false, riskLevel: "high");
+            var officeReadTool = Tool("office_file_read", isReadOnly: true, riskLevel: "low");
 
             Assert.IsTrue(SkillPlanSupport.IsToolPermittedBySkillPlan(referenceTool, plan));
             Assert.IsTrue(SkillPlanSupport.IsToolPermittedBySkillPlan(validateTool, plan));
             Assert.IsTrue(SkillPlanSupport.IsToolPermittedBySkillPlan(createTool, plan));
             Assert.IsTrue(SkillPlanSupport.IsToolPermittedBySkillPlan(pptFileTool, plan));
             Assert.IsTrue(SkillPlanSupport.IsToolPermittedBySkillPlan(wordFileTool, plan));
+            Assert.IsTrue(SkillPlanSupport.IsToolPermittedBySkillPlan(officeReadTool, plan));
 
             Assert.AreEqual(string.Empty, SkillPlanSupport.GetSkillPlanViolationMessage("get_reference_content", catalog, plan));
             Assert.AreEqual(string.Empty, SkillPlanSupport.GetSkillPlanViolationMessage("openxml_file_validate", catalog, plan));
+            Assert.AreEqual(string.Empty, SkillPlanSupport.GetSkillPlanViolationMessage("office_file_read", catalog, plan));
         }
 
         // ---- 规则 5：违规提示文本 ----

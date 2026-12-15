@@ -119,21 +119,7 @@ namespace OfficeCopilot.Host.Excel.Tools
             return CreateGroupTools(
                 ExcelToolGroups.File,
                 options == null ? null : options.DefinitionOverrides,
-                new OpenXmlFileValidateTool(),
-                new OpenXmlFileCreateTool(),
-                new OpenXmlFileMergeTool(),
-                new ExcelFileReadRangeTool(),
-                new ExcelFileWriteRangeTool(),
-                new ExcelFileSetFormulaTool(),
-                new ExcelFileReadTableTool(),
-                new ExcelFileWriteTableTool(),
-                new ExcelFileAddTableTool(),
-                new ExcelFileInsertRowsTool(),
-                new ExcelFileAddNamedRangeTool(),
-                new ExcelFileAddValidationTool(),
-                new ExcelFileAddDataBarTool(),
-                new ExcelFileAddChartTool(),
-                new ExcelFileReadChartTool());
+                OfficeFileToolCatalog.CreateTools());
         }
 
         public static IAgentTool[] CreateAllTools()

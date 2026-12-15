@@ -519,12 +519,14 @@ namespace OfficeCopilot.Agent.Tests.Planning
             Assert.IsNotNull(excel);
             Assert.IsTrue(excel.AllowedToolNames.Contains("get_reference_content"));
             Assert.IsTrue(excel.AllowedToolNames.Contains("openxml_file_validate"));
+            Assert.IsTrue(excel.AllowedToolNames.Contains("office_file_read"));
 
             var powerpoint = Get("ppt-edit-slide");
             Assert.IsNotNull(powerpoint);
             Assert.IsTrue(powerpoint.AllowedToolNames.Contains("get_reference_content"));
             Assert.IsTrue(powerpoint.AllowedToolNames.Contains("ppt_file_read_text"));
             Assert.IsTrue(powerpoint.AllowedToolNames.Contains("openxml_file_validate"));
+            Assert.IsTrue(powerpoint.AllowedToolNames.Contains("office_file_read"));
         }
 
         [TestMethod]

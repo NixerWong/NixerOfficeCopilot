@@ -33,6 +33,7 @@ namespace OfficeCopilot.Agent.Planning
         private static readonly string[] SharedBaseToolNames =
         {
             "get_reference_content",
+            "office_file_read",
             "openxml_file_validate"
         };
 
