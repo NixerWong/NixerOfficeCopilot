@@ -218,6 +218,11 @@ namespace NixerExcelCopilot
                         out toolRegistry, out toolServices, out toolHostApplicationName);
                 }
 
+                if (string.IsNullOrWhiteSpace(toolHostApplicationName))
+                {
+                    toolHostApplicationName = HostApplicationNames.Excel;
+                }
+
                 using (var form = new fmBuiltinToolConfig(
                     _settingsStore, toolRegistry, toolServices, toolHostApplicationName))
                 {

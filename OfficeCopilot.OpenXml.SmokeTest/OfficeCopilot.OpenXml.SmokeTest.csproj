@@ -11,6 +11,10 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="System.Text.Json" />
+  </ItemGroup>
+
+  <ItemGroup>
     <Reference Include="System.IO.Compression" />
     <Reference Include="System.Web.Extensions" />
     <ProjectReference Include="..\OfficeCopilot.Documents.Markdown\OfficeCopilot.Documents.Markdown.csproj" />

@@ -80,7 +80,7 @@ namespace OfficeCopilot.Panel.WebView
         private readonly ReferencePreparationCoordinator _referencePreparationCoordinator;
         private readonly ReferenceSendPlanner _referenceSendPlanner;
         private readonly ReferencePromptComposer _referencePromptComposer;
-        private readonly IReferenceArtifactStore _referenceArtifactStore;
+        private readonly PersistentReferenceArtifactStore _referenceArtifactStore;
         private readonly WebReferenceImporter _webReferenceImporter;
         private readonly List<ReferenceItem> _selectedReferences;
 
@@ -127,7 +127,9 @@ namespace OfficeCopilot.Panel.WebView
             _referencePreparationCoordinator = new ReferencePreparationCoordinator();
             _referenceSendPlanner = new ReferenceSendPlanner();
             _referencePromptComposer = new ReferencePromptComposer();
-            _referenceArtifactStore = new InMemoryReferenceArtifactStore();
+            _referenceArtifactStore = new PersistentReferenceArtifactStore(
+                () => HostAdapter == null ? string.Empty : HostAdapter.HostApplicationName,
+                () => _settings == null || _settings.Runtime == null ? string.Empty : _settings.Runtime.JsonlRootDirectory);
             _webReferenceImporter = new WebReferenceImporter();
             _selectedReferences = new List<ReferenceItem>();
             InitializeAttachmentReferenceState();
@@ -1110,9 +1112,6 @@ namespace OfficeCopilot.Panel.WebView
             _referencePromptComposer.Compose(plan);
 
             cancellationToken.ThrowIfCancellationRequested();
-            _referenceArtifactStore.Save(
-                conversationId,
-                plan.ToolFetchReferences);
 
             return plan;
         }
@@ -1166,9 +1165,9 @@ namespace OfficeCopilot.Panel.WebView
 
             if (referenceSendPlan != null)
             {
-                if (!string.IsNullOrWhiteSpace(referenceSendPlan.ManifestText))
+                if (referenceSendPlan.Warnings != null && referenceSendPlan.Warnings.Count > 0)
                 {
-                    messages.Add(referenceSendPlan.ManifestText);
+                    messages.Add("Attachment preparation warnings:\n- " + string.Join("\n- ", referenceSendPlan.Warnings));
                 }
 
                 if (!string.IsNullOrWhiteSpace(referenceSendPlan.InlineContextText))
@@ -2156,12 +2155,19 @@ namespace OfficeCopilot.Panel.WebView
                 throw new InvalidOperationException(LocalizationService.Get("Panel.Error.BrokerClientNotConfigured"));
             }
 
+            var conversationIdForTurn = _currentSession == null ? string.Empty : _currentSession.Id.ToString("D");
+            var messageIdForTurn = assistantStream == null ? string.Empty : assistantStream.MessageId;
+            var attachmentsForTurn = CommitTurnAttachments(
+                conversationIdForTurn,
+                messageIdForTurn,
+                referenceSendPlan);
             var request = new AgentBrokerTurnRequest
             {
-                ConversationId = _currentSession == null ? string.Empty : _currentSession.Id.ToString("D"),
-                MessageId = assistantStream == null ? string.Empty : assistantStream.MessageId,
+                ConversationId = conversationIdForTurn,
+                MessageId = messageIdForTurn,
                 UserInput = userText ?? string.Empty,
                 UserInputContentParts = BuildBrokerUserInputContentParts(userText, referenceSendPlan),
+                Attachments = attachmentsForTurn,
                 TransientSystemMessages = BuildBrokerTransientSystemMessages(referenceSendPlan),
                 InteractiveMode = SelectedInteractiveMode,
                 ModelProviderId = model == null ? (int?)null : model.Id,
@@ -2339,6 +2345,9 @@ namespace OfficeCopilot.Panel.WebView
                         : "message",
                     Role = m.Role ?? string.Empty,
                     Content = m.Content ?? string.Empty,
+                    Attachments = m.Attachments == null
+                        ? new List<AgentAttachmentReference>()
+                        : m.Attachments.Where(a => a != null).ToList(),
                     CreatedAtUtc = m.CreatedAt.ToUniversalTime()
                 });
             }
@@ -2389,6 +2398,56 @@ namespace OfficeCopilot.Panel.WebView
                 session,
                 HostAdapter == null ? string.Empty : (HostAdapter.HostApplicationName ?? string.Empty),
                 cancellationToken);
+        }
+
+        private IList<AgentAttachmentReference> CommitTurnAttachments(
+            string conversationId,
+            string messageId,
+            ReferenceSendPlan referenceSendPlan)
+        {
+            var result = new List<AgentAttachmentReference>();
+            if (referenceSendPlan == null || referenceSendPlan.PreparedReferences == null)
+            {
+                return result;
+            }
+
+            var deliveryModes = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            if (referenceSendPlan.Decisions != null)
+            {
+                foreach (var decision in referenceSendPlan.Decisions)
+                {
+                    if (decision == null
+                        || string.IsNullOrWhiteSpace(decision.ReferenceId)
+                        || decision.DeliveryMode == ReferenceDeliveryMode.Rejected)
+                    {
+                        continue;
+                    }
+
+                    deliveryModes[decision.ReferenceId] = decision.DeliveryMode.ToString();
+                }
+            }
+
+            var accepted = referenceSendPlan.PreparedReferences
+                .Where(reference => reference != null
+                    && !string.IsNullOrWhiteSpace(reference.ReferenceId)
+                    && deliveryModes.ContainsKey(reference.ReferenceId))
+                .ToList();
+            if (accepted.Count == 0)
+            {
+                return result;
+            }
+
+            return _referenceArtifactStore.CommitReferences(
+                conversationId,
+                messageId,
+                accepted,
+                reference =>
+                {
+                    string mode;
+                    return deliveryModes.TryGetValue(reference == null ? string.Empty : reference.ReferenceId, out mode)
+                        ? mode
+                        : string.Empty;
+                });
         }
 
         private IList<AgentBrokerInputContentPart> BuildBrokerUserInputContentParts(string userText, ReferenceSendPlan referenceSendPlan)

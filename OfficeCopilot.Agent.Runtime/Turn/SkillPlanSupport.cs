@@ -164,15 +164,57 @@ namespace OfficeCopilot.Agent.Runtime.Turn
         public static bool ShouldExposeToolToModel(HostBridgeToolDescriptor tool, RuntimeSkillPlan skillPlan)
             => IsToolPermittedBySkillPlan(tool, skillPlan);
 
+        private const string ReferenceContentToolName = "get_reference_content";
+
+        private static readonly string[] BuiltInFileToolPrefixes =
+        {
+            "openxml_file_",
+            "excel_file_",
+            "word_file_",
+            "ppt_file_"
+        };
+
         public static bool IsInfrastructureTool(string toolName)
             => string.IsNullOrWhiteSpace(toolName) || toolName.StartsWith("runtime.", StringComparison.OrdinalIgnoreCase) || toolName.StartsWith("host.", StringComparison.OrdinalIgnoreCase);
+
+        public static bool IsAttachmentReferenceTool(string toolName)
+            => !string.IsNullOrWhiteSpace(toolName)
+                && string.Equals(toolName.Trim(), ReferenceContentToolName, StringComparison.OrdinalIgnoreCase);
+
+        /// <summary>
+        /// 文件级 Open XML 工具（openxml_file_* / excel_file_* / word_file_* / ppt_file_*）按文件路径工作，
+        /// 是跨宿主操作 Office 文件的基础能力，不应因当前命中的领域技能白名单而消失。
+        /// </summary>
+        public static bool IsBuiltInFileTool(string toolName)
+        {
+            if (string.IsNullOrWhiteSpace(toolName))
+            {
+                return false;
+            }
+
+            var trimmed = toolName.Trim();
+            foreach (var prefix in BuiltInFileToolPrefixes)
+            {
+                if (trimmed.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
 
         /// <summary>
         /// MCP 工具由用户自行配置，内置技能的 <c>allowedTools</c> 不可能预先列举，
         /// 不豁免就会在命中任意技能时整体消失。它们仍受 critical 硬门约束。
+        /// 附件内容读取工具和文件级 Open XML 工具同理：它们服务于会话级附件上下文与跨文件操作，
+        /// 不属于某个技能域内的可选工具。
         /// </summary>
         public static bool IsWhitelistExemptTool(string toolName)
-            => IsInfrastructureTool(toolName) || OfficeCopilot.Mcp.McpToolNaming.IsMcpTool(toolName);
+            => IsInfrastructureTool(toolName)
+                || IsAttachmentReferenceTool(toolName)
+                || IsBuiltInFileTool(toolName)
+                || OfficeCopilot.Mcp.McpToolNaming.IsMcpTool(toolName);
 
         /// <summary>
         /// 非 Excel 宿主的技能是否获得任意代码执行授权。只看单一标志：旧实现要求

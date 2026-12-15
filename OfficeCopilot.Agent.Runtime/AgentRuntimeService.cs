@@ -107,6 +107,7 @@ namespace OfficeCopilot.Agent.Runtime
                     Role = "user",
                     Content = request.UserInput,
                     StructuredContentJson = SerializePersistedUserInputContentParts(request.UserInputContentParts),
+                    Attachments = CloneAttachmentReferences(request.Attachments, request.MessageId),
                     CreatedAtUtc = DateTime.UtcNow
                 };
                 conversation.Messages.Add(userMsg);
@@ -644,6 +645,7 @@ namespace OfficeCopilot.Agent.Runtime
                         ToolCallId = m.ToolCallId ?? string.Empty,
                         Content = m.Content ?? string.Empty,
                         StructuredContentJson = m.StructuredContentJson ?? string.Empty,
+                        Attachments = CloneAttachmentReferences(m.Attachments, m.MessageId),
                         Success = m.Success,
                         BackupPath = m.BackupPath ?? string.Empty,
                         CreatedAtUtc = m.CreatedAtUtc
@@ -695,10 +697,54 @@ namespace OfficeCopilot.Agent.Runtime
                 ToolCallId = seed.ToolCallId ?? string.Empty,
                 Content = seed.Content ?? string.Empty,
                 StructuredContentJson = seed.StructuredContentJson ?? string.Empty,
+                Attachments = CloneAttachmentReferences(seed.Attachments, seed.MessageId),
                 Success = seed.Success,
                 BackupPath = seed.BackupPath ?? string.Empty,
                 CreatedAtUtc = seed.CreatedAtUtc == default ? DateTime.UtcNow : seed.CreatedAtUtc
             };
+        }
+
+        private static IList<AgentAttachmentReference> CloneAttachmentReferences(
+            IEnumerable<AgentAttachmentReference> attachments,
+            string sourceMessageId)
+        {
+            var result = new List<AgentAttachmentReference>();
+            if (attachments == null)
+            {
+                return result;
+            }
+
+            foreach (var attachment in attachments)
+            {
+                if (attachment == null
+                    || string.IsNullOrWhiteSpace(attachment.AttachmentId)
+                    || string.IsNullOrWhiteSpace(attachment.ReferenceId))
+                {
+                    continue;
+                }
+
+                result.Add(new AgentAttachmentReference
+                {
+                    AttachmentId = attachment.AttachmentId.Trim(),
+                    ReferenceId = attachment.ReferenceId.Trim(),
+                    SourceMessageId = string.IsNullOrWhiteSpace(attachment.SourceMessageId)
+                        ? (sourceMessageId ?? string.Empty)
+                        : attachment.SourceMessageId.Trim(),
+                    DisplayName = attachment.DisplayName ?? string.Empty,
+                    Kind = attachment.Kind ?? string.Empty,
+                    MediaType = attachment.MediaType ?? string.Empty,
+                    FileExtension = attachment.FileExtension ?? string.Empty,
+                    SizeBytes = attachment.SizeBytes,
+                    Sha256 = attachment.Sha256 ?? string.Empty,
+                    DeliveryMode = attachment.DeliveryMode ?? string.Empty,
+                    Summary = attachment.Summary ?? string.Empty,
+                    Status = string.IsNullOrWhiteSpace(attachment.Status)
+                        ? AgentAttachmentStatuses.Available
+                        : attachment.Status
+                });
+            }
+
+            return result;
         }
 
         private static string SerializePersistedUserInputContentParts(IList<AgentBrokerInputContentPart> contentParts)

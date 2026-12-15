@@ -134,6 +134,7 @@
     <Compile Include="Services\References\PdfToPngConverter.cs" />
     <Compile Include="Services\References\VisualFallbackRenderer.cs" />
     <Compile Include="Services\References\ReferencePipeline.cs" />
+    <Compile Include="Services\References\PersistentReferenceArtifactStore.cs" />
     <Compile Include="Services\References\WebReferenceImporter.cs" />
     <Compile Include="Services\WindowsFormsToolConfirmationHandler.cs" />
   </ItemGroup>
@@ -204,6 +205,12 @@
     </PackageReference>
     <PackageReference Include="Newtonsoft.Json">
       <Version>13.0.4</Version>
+    </PackageReference>
+    <PackageReference Include="SQLitePCLRaw.lib.e_sqlite3">
+      <Version>2.1.12</Version>
+    </PackageReference>
+    <PackageReference Include="System.Text.Json">
+      <Version>10.0.16</Version>
     </PackageReference>
   </ItemGroup>
   <ItemGroup>

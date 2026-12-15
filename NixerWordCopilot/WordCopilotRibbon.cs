@@ -216,6 +216,11 @@ namespace NixerWordCopilot
                         out toolRegistry, out toolServices, out toolHostApplicationName);
                 }
 
+                if (string.IsNullOrWhiteSpace(toolHostApplicationName))
+                {
+                    toolHostApplicationName = HostApplicationNames.Word;
+                }
+
                 using (var form = new fmBuiltinToolConfig(
                     _settingsStore, toolRegistry, toolServices, toolHostApplicationName))
                 {

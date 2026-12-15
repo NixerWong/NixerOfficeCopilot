@@ -19,7 +19,7 @@ namespace OfficeCopilot.Agent.Runtime.PowerShell
 
             sb.AppendLine("Executes a given PowerShell command with optional timeout. Working directory persists between commands; shell state (variables, functions) does not.");
             sb.AppendLine();
-            sb.AppendLine("IMPORTANT: This tool is for terminal operations via PowerShell: git, npm, docker, and PS cmdlets. DO NOT use it for file operations (reading, writing, editing, searching, finding files) - use the specialized tools for this instead.");
+            sb.AppendLine("IMPORTANT: This tool is for local shell operations via PowerShell: git, build tools, process/system queries, and general file-system tasks. For Office document content, prefer the available Office tools (excel_*, word_*, ppt_*, openxml_file_*) and attachment tools (get_reference_content) instead of opening Office files through PowerShell or COM.");
             sb.AppendLine();
 
             // Edition-specific syntax guidance
@@ -115,12 +115,9 @@ namespace OfficeCopilot.Agent.Runtime.PowerShell
             sb.AppendLine("Usage notes:");
             sb.AppendLine("  - The command argument is required.");
             sb.AppendLine("  - It is very helpful if you write a clear, concise description of what this command does.");
-            sb.AppendLine("  - Avoid using PowerShell to run commands that have dedicated tools, unless explicitly instructed:");
-            sb.AppendLine("    - File search: Use GlobTool (NOT Get-ChildItem -Recurse)");
-            sb.AppendLine("    - Content search: Use GrepTool (NOT Select-String)");
-            sb.AppendLine("    - Read files: Use FileReadTool (NOT Get-Content)");
-            sb.AppendLine("    - Edit files: Use FileEditTool");
-            sb.AppendLine("    - Write files: Use FileWriteTool (NOT Set-Content/Out-File)");
+            sb.AppendLine("  - Avoid using PowerShell when a dedicated available tool covers the task, unless explicitly instructed:");
+            sb.AppendLine("    - Office documents (.docx/.xlsx/.pptx): prefer excel_*, word_*, ppt_*, and openxml_file_* tools; for attached files use get_reference_content.");
+            sb.AppendLine("    - General file-system operations: use PowerShell cmdlets (Get-ChildItem, Select-String, Get-Content, Set-Content) when no dedicated tool applies.");
             sb.AppendLine("    - Communication: Output text directly (NOT Write-Output/Write-Host)");
             sb.AppendLine("  - When issuing multiple commands:");
             sb.AppendLine("    - If the commands are independent and can run in parallel, make multiple PowerShell tool calls in a single message.");
@@ -170,8 +167,8 @@ namespace OfficeCopilot.Agent.Runtime.PowerShell
         public static string GetToolDescription()
         {
             return "Execute a PowerShell command in the project environment. " +
-                   "Use for terminal operations: git, npm, docker, build tools, and PS cmdlets. " +
-                   "Do NOT use for file read/write/edit/search — use the specialized file tools instead.";
+                   "Use for terminal operations: git, npm, docker, build tools, process/system queries, and PS cmdlets. " +
+                   "For Office document files prefer the available Office file tools (excel_*, word_*, ppt_*, openxml_file_*) and attachment tools (get_reference_content).";
         }
 
         /// <summary>

@@ -206,6 +206,11 @@ namespace NixerPowerpointCopilot
                         out toolRegistry, out toolServices, out toolHostApplicationName);
                 }
 
+                if (string.IsNullOrWhiteSpace(toolHostApplicationName))
+                {
+                    toolHostApplicationName = HostApplicationNames.PowerPoint;
+                }
+
                 using (var form = new fmBuiltinToolConfig(
                     _settingsStore, toolRegistry, toolServices, toolHostApplicationName))
                 {

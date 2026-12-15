@@ -255,6 +255,7 @@
     <Compile Include="HostBridge\WorkbookMapSnapshotTransportTests.cs" />
     <Compile Include="HostBridge\PowerPointDeckBuildProtectionTests.cs" />
     <Compile Include="References\GetReferenceContentToolTests.cs" />
+    <Compile Include="References\AttachmentContextPersistenceTests.cs" />
     <Compile Include="Security\PermissionGateTests.cs" />
     <Compile Include="Persistence\InMemoryConversationStoreTests.cs" />
     <Compile Include="Persistence\JsonlConversationStoreTests.cs" />

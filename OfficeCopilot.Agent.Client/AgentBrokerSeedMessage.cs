@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace OfficeCopilot.Agent.Client
 {
@@ -18,6 +19,7 @@ namespace OfficeCopilot.Agent.Client
             Content = string.Empty;
             StructuredContentJson = string.Empty;
             BackupPath = string.Empty;
+            Attachments = new List<AgentAttachmentReference>();
             CreatedAtUtc = DateTime.UtcNow;
         }
 
@@ -43,6 +45,8 @@ namespace OfficeCopilot.Agent.Client
         /// 工具执行产生的备份文件路径。仅 tool_result 消息有效。
         /// </summary>
         public string BackupPath { get; set; }
+
+        public IList<AgentAttachmentReference> Attachments { get; set; }
 
         public DateTime CreatedAtUtc { get; set; }
     }

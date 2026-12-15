@@ -208,6 +208,28 @@ namespace OfficeCopilot.Agent.Tests.Turn
                 Tool("mcp__shell__run_command", isReadOnly: false, riskLevel: "critical"), plan));
         }
 
+        [TestMethod]
+        public void IsToolPermitted_AttachmentAndFileToolsSurviveSkillWhitelist()
+        {
+            var plan = Plan("read-analysis", "excel_read_range");
+            var catalog = new Dictionary<string, HostBridgeToolDescriptor>();
+
+            var referenceTool = Tool("get_reference_content", isReadOnly: true, riskLevel: "low");
+            var validateTool = Tool("openxml_file_validate", isReadOnly: true, riskLevel: "low");
+            var createTool = Tool("openxml_file_create", isReadOnly: false, riskLevel: "high");
+            var pptFileTool = Tool("ppt_file_read_text", isReadOnly: true, riskLevel: "low");
+            var wordFileTool = Tool("word_file_toc", isReadOnly: false, riskLevel: "high");
+
+            Assert.IsTrue(SkillPlanSupport.IsToolPermittedBySkillPlan(referenceTool, plan));
+            Assert.IsTrue(SkillPlanSupport.IsToolPermittedBySkillPlan(validateTool, plan));
+            Assert.IsTrue(SkillPlanSupport.IsToolPermittedBySkillPlan(createTool, plan));
+            Assert.IsTrue(SkillPlanSupport.IsToolPermittedBySkillPlan(pptFileTool, plan));
+            Assert.IsTrue(SkillPlanSupport.IsToolPermittedBySkillPlan(wordFileTool, plan));
+
+            Assert.AreEqual(string.Empty, SkillPlanSupport.GetSkillPlanViolationMessage("get_reference_content", catalog, plan));
+            Assert.AreEqual(string.Empty, SkillPlanSupport.GetSkillPlanViolationMessage("openxml_file_validate", catalog, plan));
+        }
+
         // ---- 规则 5：违规提示文本 ----
 
         [TestMethod]

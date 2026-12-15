@@ -1,5 +1,4 @@
 <Project>
-
   <!--
     Central Package Management（E2）。
     仅对使用 <PackageReference> 的 SDK 格式工程生效。
@@ -7,11 +6,9 @@
        NuGet 不会应用本文件；它们的版本漂移（Microsoft.Extensions.* 10.0.5 vs 10.0.7 等）
        只能随 E3（legacy → SDK 迁移）一并解决，详见 docs/REMEDIATION_PLAN.md。
   -->
-
   <PropertyGroup>
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
   </PropertyGroup>
-
   <ItemGroup>
     <PackageVersion Include="AngleSharp" Version="1.8.2" />
     <PackageVersion Include="Microsoft.Web.WebView2" Version="1.0.3537.50" />
@@ -24,8 +21,8 @@
     <PackageVersion Include="Microsoft.PowerShell.5.ReferenceAssemblies" Version="1.1.0" />
     <PackageVersion Include="ModelContextProtocol" Version="1.4.1" />
     <PackageVersion Include="Newtonsoft.Json" Version="13.0.4" />
-    <PackageVersion Include="System.Text.Json" Version="10.0.7" />
+    <PackageVersion Include="SQLitePCLRaw.lib.e_sqlite3" Version="2.1.12" />
+    <PackageVersion Include="System.Text.Json" Version="10.0.16" />
     <PackageVersion Include="YamlDotNet" Version="16.3.0" />
   </ItemGroup>
-
 </Project>

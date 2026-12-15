@@ -1,4 +1,6 @@
+using OfficeCopilot.Agent.Client;
 using System;
+using System.Collections.Generic;
 
 namespace OfficeCopilot.Agent.Persistence
 {
@@ -14,6 +16,7 @@ namespace OfficeCopilot.Agent.Persistence
             Content = string.Empty;
             StructuredContentJson = string.Empty;
             BackupPath = string.Empty;
+            Attachments = new List<AgentAttachmentReference>();
             CoveredMessageIdStart = string.Empty;
             CoveredMessageIdEnd = string.Empty;
             CreatedAtUtc = DateTime.UtcNow;
@@ -32,6 +35,12 @@ namespace OfficeCopilot.Agent.Persistence
         public string Content { get; set; }
 
         public string StructuredContentJson { get; set; }
+
+        /// <summary>
+        /// Durable attachment references introduced by this message. Empty for
+        /// messages that predate attachment persistence or have no attachments.
+        /// </summary>
+        public IList<AgentAttachmentReference> Attachments { get; set; }
 
         public bool Success { get; set; }
 

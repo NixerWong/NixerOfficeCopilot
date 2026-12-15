@@ -1,5 +1,6 @@
 using OfficeCopilot.Agent.Client;
 using OfficeCopilot.Agent.Persistence;
+using OfficeCopilot.Agent.Persistence.Attachments;
 using OfficeCopilot.Agent.Planning;
 using OfficeCopilot.Agent.Runtime.Context;
 using OfficeCopilot.Agent.Runtime.Memory;
@@ -49,8 +50,9 @@ namespace OfficeCopilot.Agent.Runtime
         private readonly SkillPlanningCoordinator _skillPlanningCoordinator;
         private readonly DefaultToolDispatcher _toolDispatcher;
         private readonly IContextWindowPolicy _contextWindowPolicy;
+        private readonly PersistentAttachmentStore _attachmentStore;
 
-        internal BrokerTurnExecutor(AgentRuntimeOptions options, BrokerEventDispatcher eventDispatcher, IHostContextReader hostContextReader, IHostBridgeClient hostBridgeClient, IHostToolInvoker hostToolInvoker, IModelClient modelClient, IContextWindowPolicy contextWindowPolicy = null, ISkillRegistry skillRegistry = null, OfficeCopilot.Memory.IMemoryStore memoryStore = null, OfficeCopilot.Mcp.IMcpRegistry mcpRegistry = null, IUserInteractionHandler userInteractionHandler = null)
+        internal BrokerTurnExecutor(AgentRuntimeOptions options, BrokerEventDispatcher eventDispatcher, IHostContextReader hostContextReader, IHostBridgeClient hostBridgeClient, IHostToolInvoker hostToolInvoker, IModelClient modelClient, IContextWindowPolicy contextWindowPolicy = null, ISkillRegistry skillRegistry = null, OfficeCopilot.Memory.IMemoryStore memoryStore = null, OfficeCopilot.Mcp.IMcpRegistry mcpRegistry = null, IUserInteractionHandler userInteractionHandler = null, PersistentAttachmentStore attachmentStore = null)
         {
             _options = options ?? new AgentRuntimeOptions();
             _eventDispatcher = eventDispatcher ?? throw new ArgumentNullException(nameof(eventDispatcher));
@@ -72,6 +74,9 @@ namespace OfficeCopilot.Agent.Runtime
                 stopThreshold: _options.TokenBudgetStopThreshold,
                 smallDeltaTokenThreshold: _options.TokenBudgetSmallDeltaTokenThreshold,
                 maxConsecutiveSmallDeltas: _options.TokenBudgetMaxConsecutiveSmallDeltas);
+            _attachmentStore = attachmentStore ?? new PersistentAttachmentStore(
+                _options.JsonlRootDirectory,
+                _options.HostApplicationName);
         }
 
         private readonly MemoryContextInjector _memoryInjector;
@@ -455,7 +460,23 @@ namespace OfficeCopilot.Agent.Runtime
         }
 
         private static bool CanUseModel(AgentBrokerTurnRequest r) => r?.ModelOptions != null && !string.IsNullOrWhiteSpace(r.ModelOptions.Endpoint);
-        private static List<ModelClientMessage> BuildModelMessages(AgentBrokerTurnRequest r, BrokerConversationState c, HostContextSnapshotDto s, RuntimeSkillPlan p) => DefaultContextBuilder.BuildModelMessages(r, c, s, p);
+        private List<ModelClientMessage> BuildModelMessages(
+            AgentBrokerTurnRequest r,
+            BrokerConversationState c,
+            HostContextSnapshotDto s,
+            RuntimeSkillPlan p,
+            IList<BrokerConversationMessage> fullHistory = null)
+        {
+            var attachmentContext = _attachmentStore == null
+                ? null
+                : new AttachmentContextOptions
+                {
+                    Store = _attachmentStore,
+                    FullHistory = fullHistory ?? c?.Messages,
+                    SupportsImageInput = r?.ModelOptions?.GetSupportsImageInput() == true
+                };
+            return DefaultContextBuilder.BuildModelMessages(r, c, s, p, attachmentContext);
+        }
         private static List<ModelClientTool> BuildModelTools(IReadOnlyDictionary<string, HostBridgeToolDescriptor> tc, RuntimeSkillPlan sp) => DefaultToolDispatcher.BuildModelTools(tc, sp);
 
         private async Task<HostContextSnapshotDto> GetEffectiveSnapshotAsync(BrokerTurnContext context)
@@ -624,7 +645,7 @@ namespace OfficeCopilot.Agent.Runtime
             // 轮次上限必须在这里解析：技能计划要先建好，才知道 SKILL.md 声明的 maxToolRoundCount。
             var effectiveMaxToolRounds = ResolveEffectiveMaxToolRounds(maxToolRoundCount, skillPlan);
             RuntimeTrace.Write($"[BrokerTurnExecutor] Max tool rounds: requested={maxToolRoundCount}, skill={skillPlan?.MaxToolRoundCount ?? 0}, effective={(effectiveMaxToolRounds > 0 ? effectiveMaxToolRounds.ToString() : "unlimited")}");
-            var modelMessages = BuildModelMessages(request, conversation, snapshot, skillPlan);
+            var modelMessages = BuildModelMessages(request, conversation, snapshot, skillPlan, conversation.Messages);
             await InjectMemoryContextAsync(modelMessages, request, context.CancellationToken).ConfigureAwait(false);
             var lastContent = string.Empty; var lastFinishReason = "completed";
             var consecutiveFailures = 0;
@@ -700,7 +721,7 @@ namespace OfficeCopilot.Agent.Runtime
                     modelMessages = InTurnContextMaintenance.PreserveInTurnTail(
                         BuildModelMessages(request,
                             new BrokerConversationState { ConversationId = conversation.ConversationId, Messages = conversation.CompactMessages },
-                            snapshot, skillPlan),
+                            snapshot, skillPlan, conversation.Messages),
                         modelMessages);
                     await InjectMemoryContextAsync(modelMessages, request, context.CancellationToken).ConfigureAwait(false);
 
@@ -786,7 +807,7 @@ namespace OfficeCopilot.Agent.Runtime
                         modelMessages = InTurnContextMaintenance.PreserveInTurnTail(
                             BuildModelMessages(request,
                                 new BrokerConversationState { ConversationId = conversation.ConversationId, Messages = conversation.CompactMessages },
-                                snapshot, skillPlan),
+                                snapshot, skillPlan, conversation.Messages),
                             modelMessages);
                         await InjectMemoryContextAsync(modelMessages, request, context.CancellationToken).ConfigureAwait(false);
                         // Then add the partial assistant response that was just generated

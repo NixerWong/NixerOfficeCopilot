@@ -3,6 +3,9 @@ using DevExpress.XtraEditors.Controls;
 using DevExpress.XtraGrid.Views.Base;
 using DevExpress.XtraGrid.Views.Grid;
 using OfficeCopilot.Agent.Abstractions;
+using OfficeCopilot.Host.Excel.Tools;
+using OfficeCopilot.Host.PowerPoint.Tools;
+using OfficeCopilot.Host.Word.Tools;
 using OfficeCopilot.Localization;
 using OfficeCopilot.Settings;
 using OfficeCopilot.Settings.Abstractions;
@@ -202,8 +205,9 @@ namespace OfficeCopilot.Settings.WinForms
 
         private List<ToolRow> BuildToolRows()
         {
-            // Get definitions from the tool registry (populated by current app's TaskPaneManager)
-            // + runtime built-in tools (always available in Broker)
+            // Live registry definitions (with user overrides) + the host's full built-in catalog
+            // (so host tools stay listed even when the task pane has not been created yet or when
+            // some tools/groups are currently disabled) + runtime built-in tools.
             var allDefinitions = new List<ToolDefinition>();
 
             if (_toolRegistry != null)
@@ -213,11 +217,13 @@ namespace OfficeCopilot.Settings.WinForms
                     allDefinitions.AddRange(registryDefs);
             }
 
+            allDefinitions.AddRange(GetHostAvailableDefinitions(_toolHostApplicationName));
+
             var runtimeDefs = RuntimeBuiltInTools.GetAllDefinitions();
             if (runtimeDefs != null)
                 allDefinitions.AddRange(runtimeDefs);
 
-            // Deduplicate by name (registry wins over runtime)
+            // Deduplicate by name (registry wins over catalog, catalog wins over runtime)
             allDefinitions = allDefinitions
                 .Where(d => d != null && !string.IsNullOrWhiteSpace(d.Name))
                 .GroupBy(d => d.Name, StringComparer.OrdinalIgnoreCase)
@@ -350,10 +356,13 @@ namespace OfficeCopilot.Settings.WinForms
             var tool = GetFocusedTool();
             if (tool == null) return;
 
-            // Find base definition from registry or runtime built-in tools
+            // Find base definition from registry, host built-in catalog, or runtime built-in tools
             ToolDefinition baseDef = null;
             if (_toolRegistry != null && _toolRegistry.TryGetTool(tool.ToolName, out var agentTool))
                 baseDef = agentTool?.Definition;
+            if (baseDef == null)
+                baseDef = GetHostAvailableDefinitions(_toolHostApplicationName)
+                    .FirstOrDefault(p => p != null && string.Equals(p.Name, tool.ToolName, StringComparison.OrdinalIgnoreCase));
             if (baseDef == null)
                 baseDef = RuntimeBuiltInTools.GetAllDefinitions()
                     .FirstOrDefault(p => p != null && string.Equals(p.Name, tool.ToolName, StringComparison.OrdinalIgnoreCase));
@@ -454,6 +463,26 @@ namespace OfficeCopilot.Settings.WinForms
         }
 
         // ========== Static Helpers ==========
+
+        private static IEnumerable<ToolDefinition> GetHostAvailableDefinitions(string hostApplicationName)
+        {
+            if (string.Equals(hostApplicationName, HostApplicationNames.Word, StringComparison.OrdinalIgnoreCase))
+            {
+                return WordBuiltInToolCatalog.CreateAllAvailableDefinitions() ?? new ToolDefinition[0];
+            }
+
+            if (string.Equals(hostApplicationName, HostApplicationNames.PowerPoint, StringComparison.OrdinalIgnoreCase))
+            {
+                return PowerPointBuiltInTools.CreateAllAvailableDefinitions() ?? new ToolDefinition[0];
+            }
+
+            if (string.Equals(hostApplicationName, HostApplicationNames.Excel, StringComparison.OrdinalIgnoreCase))
+            {
+                return ExcelBuiltInTools.CreateAllAvailableDefinitions() ?? new ToolDefinition[0];
+            }
+
+            return new ToolDefinition[0];
+        }
 
         private static bool IsRuntimeTool(string toolName)
         {
