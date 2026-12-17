@@ -4,7 +4,7 @@ using Newtonsoft.Json;
 using OfficeCopilot.Agent.Abstractions;
 using OfficeCopilot.OpenXml.Word;
 
-namespace OfficeCopilot.Host.Word.Tools
+namespace OfficeCopilot.OpenXml.Tools
 {
     /// <summary>Adds, removes or finds a text watermark in a .docx file.</summary>
     public sealed class WordFileWatermarkTool : WordFileToolBase
@@ -13,9 +13,9 @@ namespace OfficeCopilot.Host.Word.Tools
         {
             Name = "word_file_watermark",
             DisplayName = "Watermark",
-            Description = "Adds, removes or finds a classic text watermark in a .docx file (VML).",
+            Description = "Adds, removes or finds a classic text watermark in a .docx file by path (VML). The file does not need to be open in Office.",
             SourceKind = ToolSourceKind.BuiltIn,
-            SourceName = "Word",
+            SourceName = "OpenXml",
             IsReadOnly = false,
             RequiresConfirmation = true,
             InputSchemaJson = "{\"type\":\"object\",\"properties\":{\"filePath\":{\"type\":\"string\",\"description\":\"Path to the .docx file.\"},\"action\":{\"type\":\"string\",\"description\":\"add | remove | find. Default add.\"},\"text\":{\"type\":\"string\",\"description\":\"Watermark text. Default DRAFT.\"},\"color\":{\"type\":\"string\",\"description\":\"Color (hex or name). Default silver.\"},\"font\":{\"type\":\"string\",\"description\":\"Font name. Default Calibri.\"},\"size\":{\"type\":\"string\",\"description\":\"Font size, e.g. 80pt.\"},\"rotation\":{\"type\":\"string\",\"description\":\"Rotation degrees. Default 315.\"},\"opacity\":{\"type\":\"string\",\"description\":\"Opacity. Default .5.\"}},\"required\":[\"filePath\"],\"additionalProperties\":false}"
@@ -38,7 +38,7 @@ namespace OfficeCopilot.Host.Word.Tools
 
                 if (action == "find")
                 {
-                    using (var engine = new WordDocumentEngine(filePath, false))
+                    using (var engine = OpenEngine(filePath, false))
                     {
                         var found = engine.FindWatermark();
                         return Task.FromResult(Success(
@@ -48,7 +48,7 @@ namespace OfficeCopilot.Host.Word.Tools
                     }
                 }
 
-                using (var engine = new WordDocumentEngine(filePath, true))
+                using (var engine = OpenEngine(filePath, true))
                 {
                     if (action == "remove")
                     {

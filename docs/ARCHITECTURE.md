@@ -102,7 +102,7 @@
 | OfficeCopilot.Host.Abstractions | 23 | 2527 | v4.7.2 | legacy |
 | OfficeCopilot.Agent.Broker | 18 | 2318 | net472 | SDK |
 | OfficeCopilot.Agent.Planning | 14 | 1952 | netstandard2.0 | SDK |
-| OfficeCopilot.OpenXml.Tools | 26 | 1706 | net472 | SDK |
+| OfficeCopilot.OpenXml.Tools | 34 | 2313 | net472 | SDK |
 | OfficeCopilot.Agent.Client | 35 | 2190 | netstandard2.0 | SDK |
 | OfficeCopilot.Eval | 7 | 2517 | net472 | legacy |
 | **NixerExcelCopilot** | **9** | **1520** | **v4.7.2** | **legacy (VSTO)** |
@@ -237,7 +237,7 @@ graph TB
 | `OfficeCopilot.Skills/` | SKILL.md 解析与加载（内置 / 用户目录）。用户技能位于共享根 `%APPDATA%\NixerOfficeCopilot\skills\` 下的宿主子目录 `excel\`、`word\`、`powerpoint\`，各宿主互不可见 | `BuiltInSkillLoader`、`FileSystemSkillLoader`、`SkillFrontmatter`、`SkillStorageLocations` |
 | `OfficeCopilot.Memory/` | 文件系统长期记忆 | `FileSystemMemoryStore`、`MemoryTreeNode` |
 | `OfficeCopilot.Mcp/` | MCP 服务器连接与工具发现 | `McpRegistry`、`NuGetMcpClient`、`McpToolNaming` |
-| `OfficeCopilot.OpenXml.*/` | 不依赖 Office 进程的文件级读写（Core / Word / Excel / PowerPoint / Tools） | `IDocumentEngine`、`DocumentEngineRegistry`、`ExcelFile*Tool`、`PowerPointFile*Tool` |
+| `OfficeCopilot.OpenXml.*/` | 不依赖 Office 进程的文件级读写（Core / Word / Excel / PowerPoint / Tools）；`OpenXml.Tools` 的 `OfficeFileToolCatalog` 为三宿主提供同一套 29 个文件级工具（`office_file_read`、`openxml_file_*`、`excel_file_*`、`ppt_file_*`、`word_file_*`） | `IDocumentEngine`、`DocumentEngineRegistry`、`OfficeFileToolCatalog`、`OfficeFileReadTool`、`WordFile*Tool` |
 | `OfficeCopilot.Settings*/` | 配置模型、JSON 持久化、WinForms 配置界面 | `OfficeCopilotSettings`(972行)、`JsonSettingsStore`、`fmConfig`、`fmMcpEditor` |
 | `OfficeCopilot.Diagnostics/` | 文件日志、Debug 输出、模型会话转录 | `OfficeCopilotDiagnostics`、`FileLoggerProvider`、`IModelTranscriptLogger` |
 
@@ -684,7 +684,7 @@ public static string GetSkillPlanViolationMessage(PlannedToolCall call, ..., Run
 
 - ~~**无 `Directory.Build.props`**~~ ✅ **已新增**（E1）：`LangVersion=10`、公司/版本信息、警告策略集中管理。另新增 `Directory.Packages.props`（CPM，E2）与 `build.ps1`（E7）。
   > 注：VSTO 加载项的 `AssemblyInfo` 使用 `1.0.*` 通配符，与 `Deterministic=true` 冲突（CS8357），因此未开启确定性构建。
-- **产品版本记录**：2026-10-25 更新至 `2.4.61025`；2026-10-30 更新至 `2.4.61030`。当前统一版本由 `Directory.Build.props`、15 个 `Properties/AssemblyInfo.cs`、三个 VSTO `.csproj` 和三个 About 对话框回退值声明；程序集与 VSTO 版本属性使用四段格式 `2.4.61030.0`。
+- **产品版本记录**：2026-10-25 更新至 `2.4.61025`；2026-10-30 更新至 `2.4.61030`；2026-12-17 更新至 `2.5.61217`。当前统一版本由 `Directory.Build.props`、15 个 `Properties/AssemblyInfo.cs`、三个 VSTO `.csproj` 和三个 About 对话框回退值声明；程序集与 VSTO 版本属性使用四段格式 `2.5.61217.0`。
 - **SDK 与 legacy 混用** ⏳ **E3 未做**：15 个 legacy（`packages.config`）与 20 个 SDK（`PackageReference`）仍并存。E2 的集中版本管理因此只能覆盖 SDK 部分（部分完成）。
 - **TFM 混乱** ⏳ **E4 受阻**：`net472` / `netstandard2.0` / `v4.7.2` / `net8.0` 四种写法并存；统一写法需先完成 E3。
 - ~~**解决方案配置冗余**~~ ✅ **已修复**（E5）：自造的 `All` 配置已从 `.sln` 移除，仅保留 `Debug` / `Release`。
@@ -1148,7 +1148,7 @@ PowerPoint 并非“没开发内置工具”，而是**工具目录那一层没�
 | 来源 | 数量 | 说明 |
 |---|---|---|
 | `OfficeCopilot.Host.PowerPoint` 自有 | 2 | `PowerPointGetActivePresentationTool`、`PowerPointGetSelectionTool`，均为只读 |
-| `OfficeCopilot.OpenXml.Tools` 共享库 | 12 | 按文件路径操作 .pptx 的 OpenXML 工具，Excel/Word 也在用 |
+| `OfficeCopilot.OpenXml.Tools` 共享库 | 29 | 通过 `OfficeFileToolCatalog` 在 Excel/Word/PowerPoint 三宿主统一注册：`office_file_read`、`openxml_file_*`、`excel_file_*`、`ppt_file_*`、`word_file_*` |
 
 Excel/Word 的目录有 `CreateGroupTools` → `ApplyMetadata`，**在构建目录时给每个工具盖上
 `ToolMetadataKeys.GroupName` 戳**（所以共享的 `ExcelFile*` 工具能归进 `excel.file` 组）；

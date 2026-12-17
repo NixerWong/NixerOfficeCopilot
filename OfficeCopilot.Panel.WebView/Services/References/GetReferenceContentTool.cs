@@ -70,7 +70,28 @@ namespace OfficeCopilot.Panel.WebView.Services.References
             }
 
             PreparedReference reference;
-            if (!store.TryGet(context.ConversationId, referenceId.Trim(), out reference) || reference == null)
+            var diagnosticStore = store as IReferenceArtifactStoreWithDiagnostics;
+            if (diagnosticStore != null)
+            {
+                string lookupErrorCode;
+                string lookupErrorMessage;
+                if (!diagnosticStore.TryGetDetailed(
+                        context.ConversationId,
+                        referenceId.Trim(),
+                        out reference,
+                        out lookupErrorCode,
+                        out lookupErrorMessage)
+                    || reference == null)
+                {
+                    return Task.FromResult(Failure(
+                        request,
+                        string.IsNullOrWhiteSpace(lookupErrorCode) ? "reference.not_found" : lookupErrorCode,
+                        string.IsNullOrWhiteSpace(lookupErrorMessage)
+                            ? "No attachment with that referenceId is available in the current conversation."
+                            : lookupErrorMessage));
+                }
+            }
+            else if (!store.TryGet(context.ConversationId, referenceId.Trim(), out reference) || reference == null)
             {
                 return Task.FromResult(Failure(request, "reference.not_found", "No attachment with that referenceId is available in the current conversation."));
             }

@@ -9,8 +9,10 @@
     <LangVersion>10</LangVersion>
   </PropertyGroup>
   <ItemGroup>
+    <ProjectReference Include="..\OfficeCopilot.Agent.Client\OfficeCopilot.Agent.Client.csproj" />
     <ProjectReference Include="..\OfficeCopilot.Diagnostics\OfficeCopilot.Diagnostics.csproj" />
     <PackageReference Include="Microsoft.Data.Sqlite" />
+    <PackageReference Include="SQLitePCLRaw.lib.e_sqlite3" />
     <PackageReference Include="System.Text.Json" />
   </ItemGroup>
 

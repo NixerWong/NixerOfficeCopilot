@@ -1,3 +1,4 @@
+using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -12,6 +13,55 @@ namespace OfficeCopilot.Agent.Tests.HostBridge
     [TestClass]
     public sealed class ExcelWriteEffectPreflightTests
     {
+        [TestMethod]
+        public async Task SharedFileWrite_UsesActualTargetBackupWithoutExcelWorkbookPreflight()
+        {
+            var targetPath = Path.Combine(Path.GetTempPath(), "shared-file-backup-" + System.Guid.NewGuid().ToString("N") + ".xlsx");
+            var original = new byte[] { 1, 2, 3 };
+            File.WriteAllBytes(targetPath, original);
+            string backupPath = null;
+            try
+            {
+                var adapter = new FakeWriteEffectHostAdapter();
+                var tool = new FakeWriteTool("excel_file_write_range", writeTarget: true);
+                var registry = new InMemoryToolRegistry(new IAgentTool[] { tool });
+                var services = new AgentServiceProvider();
+                services.AddService<IHostCallPolicy>(new InlineHostCallPolicy());
+                var handler = new DefaultHostBridgeRequestHandler(adapter, registry, services);
+                var invocation = new HostToolInvocationRequest
+                {
+                    ToolCallId = "file-write-call",
+                    ToolName = tool.Definition.Name,
+                    ArgumentsJson = JsonConvert.SerializeObject(new { filePath = targetPath })
+                };
+                invocation.Metadata[HostBridgeMetadataKeys.ConfirmationGranted] = HostBridgeMetadataKeys.TrueValue;
+
+                var response = await handler.HandleAsync(new HostBridgeRequest
+                {
+                    Operation = HostBridgeOperationNames.InvokeTool,
+                    PayloadJson = JsonConvert.SerializeObject(invocation)
+                }, CancellationToken.None);
+                var result = JsonConvert.DeserializeObject<HostToolInvocationResult>(response.PayloadJson);
+
+                Assert.IsTrue(result.Success, result.ErrorMessage);
+                Assert.AreEqual(0, adapter.AssessmentCount, "Path-based file edits must not be assessed against the active Excel workbook.");
+                Assert.AreEqual(0, adapter.BackupCount, "Path-based file edits must not back up the active Excel workbook.");
+                Assert.IsTrue(result.Metadata.TryGetValue(ToolMetadataKeys.BackupPath, out backupPath));
+                Assert.IsTrue(File.Exists(backupPath));
+                CollectionAssert.AreEqual(original, File.ReadAllBytes(backupPath));
+                CollectionAssert.AreEqual(new byte[] { 9, 8, 7 }, File.ReadAllBytes(targetPath));
+            }
+            finally
+            {
+                if (!string.IsNullOrWhiteSpace(backupPath))
+                {
+                    if (File.Exists(backupPath + ".json")) File.Delete(backupPath + ".json");
+                    if (File.Exists(backupPath)) File.Delete(backupPath);
+                }
+                if (File.Exists(targetPath)) File.Delete(targetPath);
+            }
+        }
+
         [TestMethod]
         public async Task PreflightThenTargetEscalation_BlocksExecution()
         {
@@ -233,11 +283,14 @@ namespace OfficeCopilot.Agent.Tests.HostBridge
 
         private sealed class FakeWriteTool : IAgentTool
         {
-            public FakeWriteTool(bool requiresConfirmation = false)
+            private readonly bool _writeTarget;
+
+            public FakeWriteTool(string toolName = "excel_write_range", bool writeTarget = false, bool requiresConfirmation = false)
             {
+                _writeTarget = writeTarget;
                 Definition = new ToolDefinition
                 {
-                    Name = "excel_write_range",
+                    Name = toolName,
                     IsReadOnly = false,
                     MaxWriteEffect = ToolWriteEffectLevels.Modify,
                     RequiresBackup = true,
@@ -254,6 +307,11 @@ namespace OfficeCopilot.Agent.Tests.HostBridge
                 ToolExecutionRequest request)
             {
                 ExecuteCount++;
+                if (_writeTarget)
+                {
+                    var arguments = Newtonsoft.Json.Linq.JObject.Parse(request.ArgumentsJson);
+                    File.WriteAllBytes(arguments.Value<string>("filePath"), new byte[] { 9, 8, 7 });
+                }
                 return Task.FromResult(ToolExecutionResult.CreateSuccess(
                     request.ToolName,
                     request.ToolCallId,

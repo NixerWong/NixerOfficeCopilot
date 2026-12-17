@@ -3,6 +3,7 @@ using System.IO;
 using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OfficeCopilot.Agent.Abstractions;
+using OfficeCopilot.Host.Excel.Tools;
 using OfficeCopilot.Host.Word.Tools;
 using OfficeCopilot.Settings;
 using OfficeCopilot.Settings.Abstractions;
@@ -136,6 +137,26 @@ namespace OfficeCopilot.Agent.Tests.Registration
             Assert.AreEqual(false, settings.GetToolGroupRegistration("ppt.read"));
             Assert.AreEqual(false, settings.GetToolRegistration("ppt_list_slides"));
             Assert.IsTrue(File.Exists(Path.Combine(_root, "builtin_tools.powerpoint.json")));
+        }
+
+        [TestMethod]
+        public void SharedFileTools_DisabledInOneHostRemainAvailableInAnotherHost()
+        {
+            var definitions = WordBuiltInToolCatalog.CreateAllAvailableDefinitions();
+            var registration = ToolCatalogBuilder.CreateRegistrationOptions(
+                definitions,
+                null,
+                toolName => string.Equals(toolName, "office_file_read", StringComparison.OrdinalIgnoreCase)
+                    ? (bool?)false
+                    : null);
+            var wordTools = WordBuiltInToolCatalog.CreateConfiguredTools(
+                new WordToolCatalogOptions { Registration = registration }).Select(tool => tool.Definition.Name).ToList();
+
+            Assert.IsFalse(wordTools.Contains("office_file_read"));
+            Assert.IsTrue(wordTools.Contains("word_file_toc"));
+
+            var excelDefinitions = ExcelBuiltInToolCatalog.CreateAllAvailableDefinitions();
+            Assert.IsTrue(excelDefinitions.Any(definition => definition.Name == "office_file_read"));
         }
 
         private static string GetGroupName(ToolDefinition definition)

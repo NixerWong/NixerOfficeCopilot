@@ -11,6 +11,7 @@ namespace OfficeCopilot.Agent.Client
             MessageId = Guid.NewGuid().ToString("N");
             UserInput = string.Empty;
             UserInputContentParts = new List<AgentBrokerInputContentPart>();
+            Attachments = new List<AgentAttachmentReference>();
             TransientSystemMessages = new List<string>();
             InteractiveMode = "agent";
             SkillId = string.Empty;
@@ -26,6 +27,8 @@ namespace OfficeCopilot.Agent.Client
         public string UserInput { get; set; }
 
         public IList<AgentBrokerInputContentPart> UserInputContentParts { get; set; }
+
+        public IList<AgentAttachmentReference> Attachments { get; set; }
 
         public IList<string> TransientSystemMessages { get; set; }
 

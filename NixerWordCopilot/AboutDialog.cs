@@ -107,7 +107,11 @@ namespace NixerWordCopilot
             AddInfoRow(mainPanel, LocalizationService.Get("Shell.About.Project"), "https://github.com/NixerWong/NixerOfficeCopilot", ref row, isLink: true, target: "https://github.com/NixerWong/NixerOfficeCopilot");
             AddInfoRow(mainPanel, LocalizationService.Get("Shell.About.Contact"), LocalizationService.Get("Shell.About.ContactValue"), ref row, isLink: true, target: "https://github.com/NixerWong/NixerOfficeCopilot/issues");
             AddInfoRow(mainPanel, LocalizationService.Get("Shell.About.License"), "GNU GPL v3.0", ref row);
-            AddInfoRow(mainPanel, LocalizationService.Get("Shell.About.Author"), "Nixer", ref row);
+            AddInfoRow(mainPanel, LocalizationService.Get("Shell.About.Author"), "Nixer Wong", ref row);
+            //AddInfoRow(mainPanel, "Team：", "中国铁路上海局数智财务创新工作室", ref row);
+            //AddInfoRow(mainPanel, "Web：", "上海局财务协同开发平台", ref row, isLink: true, target: "http://10.128.237.71");
+            //AddInfoRow(mainPanel, "License：", "GNU GPL v3.0", ref row);
+            //AddInfoRow(mainPanel, "Author：", "Nixer（18001898812）", ref row);
 
             // OK button
             var buttonPanel = new FlowLayoutPanel
@@ -198,7 +202,7 @@ namespace NixerWordCopilot
             }
             catch { /* fall through */ }
 
-            return "2.4.61030";
+            return "2.5.61217";
         }
     }
 }

@@ -16,6 +16,7 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.Office.Interop.Word" />
     <PackageReference Include="Newtonsoft.Json" />
+    <PackageReference Include="System.Text.Json" />
   </ItemGroup>
   <ItemGroup>
     <Reference Include="System" />

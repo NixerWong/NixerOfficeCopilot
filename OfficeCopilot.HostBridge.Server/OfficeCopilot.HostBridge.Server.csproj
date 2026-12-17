@@ -12,6 +12,7 @@
     <ProjectReference Include="..\OfficeCopilot.Host.Abstractions\OfficeCopilot.Host.Abstractions.csproj" />
     <ProjectReference Include="..\OfficeCopilot.HostBridge.Contracts\OfficeCopilot.HostBridge.Contracts.csproj" />
     <ProjectReference Include="..\OfficeCopilot.Diagnostics\OfficeCopilot.Diagnostics.csproj" />
+    <ProjectReference Include="..\OfficeCopilot.OpenXml.Tools\OfficeCopilot.OpenXml.Tools.csproj" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Newtonsoft.Json" />

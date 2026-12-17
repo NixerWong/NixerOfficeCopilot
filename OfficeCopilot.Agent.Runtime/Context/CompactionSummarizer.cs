@@ -128,7 +128,8 @@ namespace OfficeCopilot.Agent.Runtime.Context
             sb.AppendLine("<summary>");
             sb.AppendLine("Goal: [user's core goal / task, one line]");
             sb.AppendLine("Decisions: [conclusions reached and decisions made]");
-            sb.AppendLine("Facts: [key facts, variables, file names, constraints]");
+            sb.AppendLine("Facts: [key facts, variables, file names, attachment names and referenceIds, constraints]");
+            sb.AppendLine("Attachments: [user-provided attachments, their referenceIds, and key facts extracted from them]");
             sb.AppendLine("ToolResults: [important tool call results]");
             sb.AppendLine("Pending: [unresolved questions / todos]");
             sb.AppendLine("</summary>");
@@ -184,6 +185,23 @@ namespace OfficeCopilot.Agent.Runtime.Context
             if (!string.IsNullOrWhiteSpace(msg.StructuredContentJson) && content.Length < 500)
             {
                 content.Append('\n').Append(msg.StructuredContentJson);
+            }
+
+            if (msg.Attachments != null && msg.Attachments.Count > 0)
+            {
+                content.Append("\n[Attachments:");
+                foreach (var attachment in msg.Attachments)
+                {
+                    if (attachment == null || string.IsNullOrWhiteSpace(attachment.ReferenceId))
+                    {
+                        continue;
+                    }
+
+                    content.Append(' ').Append(attachment.DisplayName ?? attachment.ReferenceId);
+                    content.Append(" [referenceId=").Append(attachment.ReferenceId).Append("];");
+                }
+
+                content.Append(']');
             }
 
             return new ModelClientMessage { Role = role, Content = content.ToString(), Name = msg.Name ?? string.Empty };

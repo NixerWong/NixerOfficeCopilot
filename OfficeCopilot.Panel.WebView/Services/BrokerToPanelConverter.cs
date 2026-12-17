@@ -299,7 +299,8 @@ namespace OfficeCopilot.Panel.WebView.Services
                     CreatedAt = msg.CreatedAtUtc == default(DateTime) ? DateTime.Now : msg.CreatedAtUtc.ToLocalTime(),
                     InfoItems = new List<string>(),
                     ToolCalls = new List<ChatToolCallState>(),
-                    CodeExecutions = new List<ChatCodeExecutionState>()
+                    CodeExecutions = new List<ChatCodeExecutionState>(),
+                    Attachments = CloneAttachments(msg.Attachments)
                 };
 
                 result.Add(chatMessage);
@@ -331,6 +332,41 @@ namespace OfficeCopilot.Panel.WebView.Services
                         });
                     }
                 }
+            }
+
+            return result;
+        }
+
+        private static List<AgentAttachmentReference> CloneAttachments(IList<AgentAttachmentReference> attachments)
+        {
+            if (attachments == null || attachments.Count == 0)
+            {
+                return new List<AgentAttachmentReference>();
+            }
+
+            var result = new List<AgentAttachmentReference>();
+            foreach (var attachment in attachments)
+            {
+                if (attachment == null)
+                {
+                    continue;
+                }
+
+                result.Add(new AgentAttachmentReference
+                {
+                    AttachmentId = attachment.AttachmentId ?? string.Empty,
+                    ReferenceId = attachment.ReferenceId ?? string.Empty,
+                    SourceMessageId = attachment.SourceMessageId ?? string.Empty,
+                    DisplayName = attachment.DisplayName ?? string.Empty,
+                    Kind = attachment.Kind ?? string.Empty,
+                    MediaType = attachment.MediaType ?? string.Empty,
+                    FileExtension = attachment.FileExtension ?? string.Empty,
+                    SizeBytes = attachment.SizeBytes,
+                    Sha256 = attachment.Sha256 ?? string.Empty,
+                    DeliveryMode = attachment.DeliveryMode ?? string.Empty,
+                    Summary = attachment.Summary ?? string.Empty,
+                    Status = attachment.Status ?? string.Empty
+                });
             }
 
             return result;

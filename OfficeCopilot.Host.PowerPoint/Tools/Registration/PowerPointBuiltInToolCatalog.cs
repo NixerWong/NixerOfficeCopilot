@@ -122,18 +122,7 @@ namespace OfficeCopilot.Host.PowerPoint.Tools
             return CreateGroupTools(
                 PowerPointToolGroups.File,
                 options == null ? null : options.DefinitionOverrides,
-                new OpenXmlFileValidateTool(),
-                new OpenXmlFileCreateTool(),
-                new OpenXmlFileMergeTool(),
-                new PowerPointFileAddSlideTool(),
-                new PowerPointFileReadTextTool(),
-                new PowerPointFileAddTextBoxTool(),
-                new PowerPointFileSetShapeTextTool(),
-                new PowerPointFileAddTableTool(),
-                new PowerPointFileAddPictureTool(),
-                new PowerPointFileAddNotesTool(),
-                new PowerPointFileSetBackgroundTool(),
-                new PowerPointFileAddChartTool());
+                OfficeFileToolCatalog.CreateTools());
         }
 
         public static IAgentTool[] CreateAllTools()

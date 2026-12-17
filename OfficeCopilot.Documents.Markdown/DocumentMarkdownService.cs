@@ -21,12 +21,17 @@ namespace OfficeCopilot.Documents.Markdown
         private readonly LegacyOfficeFormatNormalizer _legacyNormalizer;
 
         public DocumentMarkdownService()
+            : this(new MarkdownConversionOptions())
+        {
+        }
+
+        public DocumentMarkdownService(MarkdownConversionOptions options)
             : this(new IDocumentMarkdownConverter[]
             {
                 new SpreadsheetMarkdownConverter(),
                 new WordMarkdownConverter(),
                 new PresentationMarkdownConverter()
-            }, new MarkdownConversionOptions())
+            }, options)
         {
         }
 

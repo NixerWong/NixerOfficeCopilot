@@ -36,6 +36,39 @@ namespace OfficeCopilot.Agent.Tests.References
         }
 
         [TestMethod]
+        public void PrepareAttachmentEditTool_UsesExactReferenceAndReturnsWorkingPath()
+        {
+            var store = new RecordingWorkingCopyStore();
+            var services = new AgentServiceProvider();
+            services.AddService<IAttachmentWorkingCopyStore>(store);
+            var context = new ToolExecutionContext
+            {
+                ConversationId = "conversation-1",
+                Services = services
+            };
+            var panelAssembly = Assembly.Load("OfficeCopilot.Panel.WebView");
+            var toolType = panelAssembly.GetType(
+                "OfficeCopilot.Panel.WebView.Services.References.PrepareAttachmentEditTool",
+                true);
+            var tool = (IAgentTool)Activator.CreateInstance(toolType, true);
+
+            var result = tool.ExecuteAsync(context, new ToolExecutionRequest
+            {
+                ToolCallId = "prepare-call",
+                ToolName = "attachment_prepare_edit",
+                ArgumentsJson = "{\"referenceId\":\"exact-ref\"}"
+            }).GetAwaiter().GetResult();
+
+            Assert.IsTrue(result.Success, result.ErrorMessage);
+            Assert.AreEqual("conversation-1", store.ConversationId);
+            Assert.AreEqual("exact-ref", store.ReferenceId);
+            StringAssert.Contains(result.Content, @"C:\working\exact.xlsx");
+            var data = Newtonsoft.Json.Linq.JObject.Parse(result.StructuredContentJson);
+            Assert.AreEqual(@"C:\working\exact.xlsx", data.Value<string>("filePath"));
+            Assert.IsFalse(data.Value<bool>("originalModified"));
+        }
+
+        [TestMethod]
         public void FetchesFirstChunkForRequestedSectionAndReturnsContinuationIndex()
         {
             var reference = CreateReference();
@@ -568,6 +601,30 @@ namespace OfficeCopilot.Agent.Tests.References
                 true);
             var method = utilityType.GetMethod("BuildMarkdownChunks", BindingFlags.Public | BindingFlags.Static);
             return (IList<PreparedReferenceChunk>)method.Invoke(null, new object[] { document });
+        }
+
+        private sealed class RecordingWorkingCopyStore : IAttachmentWorkingCopyStore
+        {
+            public string ConversationId { get; private set; }
+
+            public string ReferenceId { get; private set; }
+
+            public bool TryPrepareWorkingCopy(
+                string conversationId,
+                string referenceId,
+                out string workingPath,
+                out string displayName,
+                out string errorCode,
+                out string errorMessage)
+            {
+                ConversationId = conversationId;
+                ReferenceId = referenceId;
+                workingPath = @"C:\working\exact.xlsx";
+                displayName = "exact.xlsx";
+                errorCode = string.Empty;
+                errorMessage = string.Empty;
+                return true;
+            }
         }
 
         private sealed class SingleReferenceStore : IReferenceArtifactStore

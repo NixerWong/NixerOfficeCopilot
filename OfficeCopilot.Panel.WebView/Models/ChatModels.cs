@@ -1,3 +1,4 @@
+using OfficeCopilot.Agent.Client;
 using System;
 using System.Collections.Generic;
 
@@ -36,6 +37,9 @@ namespace OfficeCopilot.Panel.WebView.Models
         /// 非 null 时前端优先使用此列表渲染；为 null 时回退到 Content + ToolCalls 的旧行为。
         /// </summary>
         public List<ChatContentPart> ContentParts { get; set; }
+
+        /// <summary>Session-scoped durable attachment references introduced by this message.</summary>
+        public List<AgentAttachmentReference> Attachments { get; set; }
     }
 
     /// <summary>

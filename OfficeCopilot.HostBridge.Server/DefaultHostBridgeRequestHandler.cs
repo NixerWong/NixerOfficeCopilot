@@ -2,6 +2,7 @@ using Newtonsoft.Json;
 using OfficeCopilot.Agent.Abstractions;
 using OfficeCopilot.Host.Abstractions;
 using OfficeCopilot.HostBridge.Contracts;
+using OfficeCopilot.OpenXml.Tools;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -139,7 +140,9 @@ namespace OfficeCopilot.HostBridge.Server
                             RequiresBackup = d.RequiresBackup,
                             RiskLevel = string.IsNullOrWhiteSpace(d.RiskLevel) ? "low" : d.RiskLevel,
                             MaxWriteEffect = d.MaxWriteEffect ?? string.Empty,
-                            RequiresWriteEffectPreflight = supportsWriteEffectPreflight && !d.IsReadOnly,
+                            RequiresWriteEffectPreflight = supportsWriteEffectPreflight
+                                && !d.IsReadOnly
+                                && !IsSharedFileTool(d.Name),
                             TimeoutSeconds = d.TimeoutSeconds
                         })
                         .ToList()
@@ -701,7 +704,9 @@ namespace OfficeCopilot.HostBridge.Server
             }
 
             WriteEffectPreflightTicket preflightTicket = null;
-            if (_hostAdapter is IExcelWriteEffectHostAdapter && RequiresWriteEffectPreflight(definition))
+            if (_hostAdapter is IExcelWriteEffectHostAdapter
+                && !IsSharedFileTool(definition == null ? string.Empty : definition.Name)
+                && RequiresWriteEffectPreflight(definition))
             {
                 string preflightError;
                 if (!TryConsumeWriteEffectPreflightTicket(payload, argumentsJson, out preflightTicket, out preflightError))
@@ -1031,6 +1036,70 @@ namespace OfficeCopilot.HostBridge.Server
                     definition.MaxWriteEffect,
                     ToolWriteEffectLevels.None,
                     StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static bool IsSharedFileTool(string toolName)
+        {
+            return !string.IsNullOrWhiteSpace(toolName)
+                && (toolName.StartsWith("openxml_file_", StringComparison.OrdinalIgnoreCase)
+                    || toolName.StartsWith("office_file_", StringComparison.OrdinalIgnoreCase)
+                    || toolName.StartsWith("excel_file_", StringComparison.OrdinalIgnoreCase)
+                    || toolName.StartsWith("word_file_", StringComparison.OrdinalIgnoreCase)
+                    || toolName.StartsWith("ppt_file_", StringComparison.OrdinalIgnoreCase));
+        }
+
+        private static bool TryResolveSharedFileTarget(
+            ToolDefinition definition,
+            string argumentsJson,
+            out string targetPath,
+            out string errorMessage)
+        {
+            targetPath = string.Empty;
+            errorMessage = string.Empty;
+            JObject arguments;
+            try
+            {
+                arguments = JObject.Parse(string.IsNullOrWhiteSpace(argumentsJson) ? "{}" : argumentsJson);
+            }
+            catch (JsonException ex)
+            {
+                errorMessage = "The file tool arguments are invalid: " + ex.Message;
+                return false;
+            }
+
+            var toolName = definition == null ? string.Empty : definition.Name ?? string.Empty;
+            if (string.Equals(toolName, "office_file_restore_backup", StringComparison.OrdinalIgnoreCase))
+            {
+                var backupPath = arguments.Value<string>("backupPath");
+                if (!OfficeFileBackupStore.TryGetTargetPath(backupPath, out targetPath, out errorMessage))
+                {
+                    errorMessage = "The restore target could not be verified: " + errorMessage;
+                    return false;
+                }
+
+                return true;
+            }
+
+            var pathProperty = string.Equals(toolName, "openxml_file_merge", StringComparison.OrdinalIgnoreCase)
+                ? "outputPath"
+                : "filePath";
+            var requestedPath = arguments.Value<string>(pathProperty);
+            if (string.IsNullOrWhiteSpace(requestedPath))
+            {
+                errorMessage = pathProperty + " is required to identify the file write target.";
+                return false;
+            }
+
+            try
+            {
+                targetPath = Path.GetFullPath(requestedPath.Trim());
+                return true;
+            }
+            catch (Exception ex) when (ex is ArgumentException || ex is NotSupportedException || ex is PathTooLongException)
+            {
+                errorMessage = "The file write target path is invalid: " + ex.Message;
+                return false;
+            }
         }
 
         private static bool TargetsMatch(
@@ -1584,66 +1653,120 @@ namespace OfficeCopilot.HostBridge.Server
 
             if (definition.RequiresBackup && shouldCreateBackup)
             {
-                var sharedBackupPath = ResolveSharedBackupPath(request, payload);
-
-                if (CanReuseBackupPath(sharedBackupPath))
+                if (IsSharedFileTool(definition.Name))
                 {
-                    preparation.Metadata[ToolMetadataKeys.BackupPath] = sharedBackupPath;
-                    EnsurePayloadBackupPath(payload, sharedBackupPath);
+                    string targetPath;
+                    string targetError;
+                    if (!TryResolveSharedFileTarget(
+                            definition,
+                            payload == null ? null : payload.ArgumentsJson,
+                            out targetPath,
+                            out targetError))
+                    {
+                        return ToolExecutionSafetyPreparation.CreateFailure(
+                            "office_file.target_invalid",
+                            targetError,
+                            riskLevel);
+                    }
+
+                    if (File.Exists(targetPath))
+                    {
+                        try
+                        {
+                            var backupPath = OfficeFileBackupStore.CreateBackup(
+                                targetPath,
+                                _hostAdapter == null ? string.Empty : _hostAdapter.HostApplicationName,
+                                request == null ? string.Empty : request.SessionId ?? string.Empty,
+                                GetMetadataValue(payload, ToolMetadataKeys.SourceMessageId),
+                                payload == null ? string.Empty : payload.ToolName);
+                            preparation.BackupResult = new DocumentBackupResult
+                            {
+                                Success = true,
+                                HostApplicationName = "OfficeFile",
+                                DocumentName = Path.GetFileName(targetPath),
+                                OriginalPath = targetPath,
+                                BackupPath = backupPath,
+                                SessionId = GetMetadataValue(payload, ToolMetadataKeys.SessionId),
+                                ConversationId = request == null ? string.Empty : request.SessionId ?? string.Empty,
+                                MessageId = GetMetadataValue(payload, ToolMetadataKeys.SourceMessageId),
+                                ToolName = payload == null ? string.Empty : payload.ToolName ?? string.Empty,
+                                RiskLevel = riskLevel,
+                                OperationDescription = definition.DisplayName ?? definition.Name ?? string.Empty,
+                                CreatedAtUtc = DateTime.UtcNow
+                            };
+                            preparation.Metadata[ToolMetadataKeys.BackupPath] = backupPath;
+                        }
+                        catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is ArgumentException)
+                        {
+                            return ToolExecutionSafetyPreparation.CreateFailure(
+                                "office_file.backup_failed",
+                                "Could not back up the actual file target; the write was stopped. " + ex.Message,
+                                riskLevel);
+                        }
+                    }
                 }
                 else
                 {
-                    if (_documentBackupHostAdapter == null)
+                    var sharedBackupPath = ResolveSharedBackupPath(request, payload);
+                    if (CanReuseBackupPath(sharedBackupPath))
                     {
-                        return ToolExecutionSafetyPreparation.CreateFailure(
-                            "tool.backup_unavailable",
-                            "Document backup is not configured for the current host.",
-                            riskLevel);
+                        preparation.Metadata[ToolMetadataKeys.BackupPath] = sharedBackupPath;
+                        EnsurePayloadBackupPath(payload, sharedBackupPath);
                     }
-
-                    try
+                    else
                     {
-                        var backupResult = _documentBackupHostAdapter.CreateBackup(new DocumentBackupRequest
-                        {
-                            SessionId = GetMetadataValue(payload, ToolMetadataKeys.SessionId),
-                            ConversationId = request == null ? string.Empty : request.SessionId ?? string.Empty,
-                            MessageId = GetMetadataValue(payload, ToolMetadataKeys.SourceMessageId),
-                            ToolName = payload == null ? string.Empty : payload.ToolName ?? string.Empty,
-                            OperationDescription = definition.DisplayName ?? definition.Description ?? definition.Name ?? string.Empty,
-                            UserIntent = GetMetadataValue(payload, ToolMetadataKeys.UserIntent),
-                            RiskLevel = riskLevel
-                        }) ?? new DocumentBackupResult();
-
-                        if (!backupResult.Success)
+                        if (_documentBackupHostAdapter == null)
                         {
                             return ToolExecutionSafetyPreparation.CreateFailure(
-                                "tool.backup_failed",
-                                string.IsNullOrWhiteSpace(backupResult.ErrorMessage)
-                                    ? "Failed to create the pre-execution backup."
-                                    : backupResult.ErrorMessage,
+                                "tool.backup_unavailable",
+                                "Document backup is not configured for the current host.",
                                 riskLevel);
                         }
 
-                        preparation.BackupResult = backupResult;
-                        preparation.Metadata[ToolMetadataKeys.BackupPath] = backupResult.BackupPath ?? string.Empty;
-
-                        EnsurePayloadBackupPath(payload, backupResult.BackupPath);
-                        RememberSharedBackupPath(request, payload, backupResult.BackupPath);
-
-                        var backupStore = _services == null
-                            ? null
-                            : _services.GetService(typeof(IBackupArtifactStore)) as IBackupArtifactStore;
-                        if (backupStore != null)
+                        try
                         {
-                            backupStore.Record(backupResult);
+                            var backupResult = _documentBackupHostAdapter.CreateBackup(new DocumentBackupRequest
+                            {
+                                SessionId = GetMetadataValue(payload, ToolMetadataKeys.SessionId),
+                                ConversationId = request == null ? string.Empty : request.SessionId ?? string.Empty,
+                                MessageId = GetMetadataValue(payload, ToolMetadataKeys.SourceMessageId),
+                                ToolName = payload == null ? string.Empty : payload.ToolName ?? string.Empty,
+                                OperationDescription = definition.DisplayName ?? definition.Description ?? definition.Name ?? string.Empty,
+                                UserIntent = GetMetadataValue(payload, ToolMetadataKeys.UserIntent),
+                                RiskLevel = riskLevel
+                            }) ?? new DocumentBackupResult();
+
+                            if (!backupResult.Success)
+                            {
+                                return ToolExecutionSafetyPreparation.CreateFailure(
+                                    "tool.backup_failed",
+                                    string.IsNullOrWhiteSpace(backupResult.ErrorMessage)
+                                        ? "Failed to create the pre-execution backup."
+                                        : backupResult.ErrorMessage,
+                                    riskLevel);
+                            }
+
+                            preparation.BackupResult = backupResult;
+                            preparation.Metadata[ToolMetadataKeys.BackupPath] = backupResult.BackupPath ?? string.Empty;
+
+                            EnsurePayloadBackupPath(payload, backupResult.BackupPath);
+                            RememberSharedBackupPath(request, payload, backupResult.BackupPath);
+
+                            var backupStore = _services == null
+                                ? null
+                                : _services.GetService(typeof(IBackupArtifactStore)) as IBackupArtifactStore;
+                            if (backupStore != null)
+                            {
+                                backupStore.Record(backupResult);
+                            }
                         }
-                    }
-                    catch (Exception ex)
-                    {
-                        return ToolExecutionSafetyPreparation.CreateFailure(
-                            "tool.backup_failed",
-                            ex.Message,
-                            riskLevel);
+                        catch (Exception ex)
+                        {
+                            return ToolExecutionSafetyPreparation.CreateFailure(
+                                "tool.backup_failed",
+                                ex.Message,
+                                riskLevel);
+                        }
                     }
                 }
             }

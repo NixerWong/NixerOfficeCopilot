@@ -106,13 +106,7 @@ namespace OfficeCopilot.Host.Word.Tools
             return CreateGroupTools(
                 WordToolGroups.File,
                 options == null ? null : options.DefinitionOverrides,
-                new OpenXmlFileValidateTool(),
-                new OpenXmlFileCreateTool(),
-                new OpenXmlFileMergeTool(),
-                new WordFileTocTool(),
-                new WordFileWatermarkTool(),
-                new WordFileNumberingTool(),
-                new WordFileFieldTool());
+                OfficeFileToolCatalog.CreateTools());
         }
 
         public static IAgentTool[] CreateAllTools()

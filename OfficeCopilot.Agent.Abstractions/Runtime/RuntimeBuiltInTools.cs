@@ -21,7 +21,7 @@ namespace OfficeCopilot.Agent.Abstractions
                 CreateDefinition(
                     "runtime.powershell",
                     "PowerShell",
-                    "Execute a PowerShell command in the project environment. Use for terminal operations: git, npm, docker, build tools, and PS cmdlets. Do NOT use for file read/write/edit/search.",
+                    "Execute a PowerShell command in the project environment. Use for terminal operations: git, npm, docker, build tools, process/system queries, and PS cmdlets. For Office document files prefer the available Office file tools and attachment tools.",
                     RuntimeToolGroups.Shell,
                     inputSchemaJson: PsSchema,
                     riskLevel: "high",

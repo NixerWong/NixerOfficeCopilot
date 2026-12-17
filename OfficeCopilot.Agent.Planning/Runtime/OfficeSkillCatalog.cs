@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace OfficeCopilot.Agent.Planning
 {
@@ -29,6 +30,13 @@ namespace OfficeCopilot.Agent.Planning
             return skills;
         }
 
+        private static readonly string[] SharedBaseToolNames =
+        {
+            "get_reference_content",
+            "office_file_read",
+            "openxml_file_validate"
+        };
+
         private static readonly string[] ExcelBaseToolNames =
         {
             "runtime.get_host_context",
@@ -54,7 +62,8 @@ namespace OfficeCopilot.Agent.Planning
             "ppt_get_selection",
             "ppt_list_slides",
             "ppt_read_slide",
-            "ppt_style_get"
+            "ppt_style_get",
+            "ppt_file_read_text"
         };
 
         /// <summary>
@@ -73,12 +82,12 @@ namespace OfficeCopilot.Agent.Planning
             }
 
             var normalized = SkillHostMatcher.Normalize(hostKind);
-            var baseToolNames = normalized == "excel" ? ExcelBaseToolNames
+            var hostToolNames = normalized == "excel" ? ExcelBaseToolNames
                 : normalized == "powerpoint" ? PowerPointBaseToolNames
                 : new string[0];
 
             var existing = new HashSet<string>(skill.AllowedToolNames, StringComparer.OrdinalIgnoreCase);
-            foreach (var toolName in baseToolNames)
+            foreach (var toolName in SharedBaseToolNames.Concat(hostToolNames))
             {
                 if (existing.Add(toolName))
                 {

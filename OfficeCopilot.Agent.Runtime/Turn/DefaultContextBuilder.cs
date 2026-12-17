@@ -63,6 +63,16 @@ namespace OfficeCopilot.Agent.Runtime.Turn
             HostContextSnapshotDto snapshot,
             RuntimeSkillPlan skillPlan)
         {
+            return BuildModelMessages(request, conversation, snapshot, skillPlan, null);
+        }
+
+        internal static List<ModelClientMessage> BuildModelMessages(
+            AgentBrokerTurnRequest request,
+            BrokerConversationState conversation,
+            HostContextSnapshotDto snapshot,
+            RuntimeSkillPlan skillPlan,
+            AttachmentContextOptions attachmentContext)
+        {
             var messages = new List<ModelClientMessage>();
 
             var combinedSystemPrompt = BuildCombinedModelSystemPrompt(request, snapshot, skillPlan);
@@ -74,6 +84,28 @@ namespace OfficeCopilot.Agent.Runtime.Turn
                     Content = combinedSystemPrompt
                 });
             }
+
+            if (attachmentContext != null)
+            {
+                var attachmentDirectory = AttachmentContextBuilder.BuildDirectoryPrompt(attachmentContext);
+                if (!string.IsNullOrWhiteSpace(attachmentDirectory))
+                {
+                    messages.Add(new ModelClientMessage
+                    {
+                        Role = "system",
+                        Content = attachmentDirectory
+                    });
+                }
+
+                LogAttachmentContext(attachmentContext, conversation == null ? null : conversation.ConversationId);
+            }
+
+            var imageReplayMessageIds = attachmentContext == null
+                ? new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+                : AttachmentContextBuilder.GetImageReplayMessageIds(attachmentContext);
+            var imageReplayRemaining = attachmentContext == null
+                ? 0
+                : Math.Max(0, attachmentContext.ImageReplayMaxImages);
 
             if (conversation != null)
             {
@@ -157,16 +189,33 @@ namespace OfficeCopilot.Agent.Runtime.Turn
                             }
                         }
 
-                        var contentParts = string.Equals(message.MessageId, request == null ? null : request.MessageId, StringComparison.OrdinalIgnoreCase)
+                        var isCurrentUserMessage = string.Equals(
+                            message.MessageId,
+                            request == null ? null : request.MessageId,
+                            StringComparison.OrdinalIgnoreCase);
+                        var contentParts = isCurrentUserMessage
                             && request != null
                             && request.UserInputContentParts != null
                             && request.UserInputContentParts.Count > 0
                             ? request.UserInputContentParts
                             : DeserializeBrokerInputContentParts(message.StructuredContentJson);
 
-                        messages.Add(BuildUserModelMessage(
+                        var userModelMessage = BuildUserModelMessage(
                             message.Content ?? string.Empty,
-                            contentParts));
+                            contentParts);
+                        if (!isCurrentUserMessage
+                            && attachmentContext != null
+                            && !string.IsNullOrWhiteSpace(message.MessageId)
+                            && imageReplayMessageIds.Contains(message.MessageId))
+                        {
+                            AppendHistoricalAttachmentParts(
+                                userModelMessage,
+                                message,
+                                attachmentContext,
+                                ref imageReplayRemaining);
+                        }
+
+                        messages.Add(userModelMessage);
                         continue;
                     }
 
@@ -191,6 +240,50 @@ namespace OfficeCopilot.Agent.Runtime.Turn
         /// <summary>
         /// 记录本次实际发给模型的完整消息列表（供诊断：确认 compact 摘要、tool 消息等是否可见）。
         /// </summary>
+        private static void LogAttachmentContext(AttachmentContextOptions attachmentContext, string conversationId)
+        {
+            try
+            {
+                if (attachmentContext == null || attachmentContext.FullHistory == null)
+                {
+                    return;
+                }
+
+                var references = new List<string>();
+                foreach (var message in attachmentContext.FullHistory)
+                {
+                    if (message == null || message.Attachments == null)
+                    {
+                        continue;
+                    }
+
+                    foreach (var attachment in message.Attachments)
+                    {
+                        if (attachment == null || string.IsNullOrWhiteSpace(attachment.ReferenceId))
+                        {
+                            continue;
+                        }
+
+                        references.Add(attachment.ReferenceId + ":" + (attachment.Status ?? string.Empty)
+                            + ":" + (attachment.MediaType ?? string.Empty)
+                            + ":" + (attachment.SizeBytes.HasValue ? attachment.SizeBytes.Value.ToString(CultureInfo.InvariantCulture) : "-"));
+                    }
+                }
+
+                if (references.Count == 0)
+                {
+                    return;
+                }
+
+                RuntimeTrace.Write("[AttachmentContext] conversation=" + (conversationId ?? "-")
+                    + " refs=" + references.Count
+                    + " detail=" + string.Join(";", references));
+            }
+            catch
+            {
+            }
+        }
+
         private static void LogBuiltModelMessages(List<ModelClientMessage> messages, string conversationId)
         {
             try
@@ -298,6 +391,9 @@ namespace OfficeCopilot.Agent.Runtime.Turn
 
             return "Tool selection constraints: Use official native tools (`excel_*`, `word_*`, `ppt_*`, or `host.*`) for any reads or edits to the current Office document. "
                 + "These tools provide backup, confirmation, and rollback safeguards.\n"
+                + "- For uploaded attachments use `get_reference_content` with the attachment referenceId.\n"
+                + "- To edit an uploaded .docx/.xlsx/.pptx attachment, first call `attachment_prepare_edit` with its exact referenceId, then use the returned filePath with the matching shared file tool. This edits a persistent working copy, never the uploaded snapshot or original file. Verify the same working-copy path with `office_file_read` after editing. In your final response, give the user that working-copy path as the deliverable and do not claim the original was modified. Do not search for an attachment by filename or use PowerShell to find it.\n"
+                + "- For other Office files on disk or cross-format file work, use the shared path-based tools: `office_file_read` to read any supported format, `office_file_*` / `openxml_file_*` / `excel_file_*` / `word_file_*` / `ppt_file_*` to validate, create, merge or edit files by path. Existing targets are backed up by exact path before the write; use `office_file_restore_backup` with the returned backupPath to restore. These tools do not require the file to be open in Office.\n"
                 + "- Never use `runtime.powershell` or another code-execution tool to connect to Office COM objects, such as `Marshal.GetActiveObject` or `New-Object -ComObject Excel.Application`. "
                 + "That bypasses all safety gates and cannot be undone.\n"
                 + "- Use `runtime.powershell` only for local file-system or process tasks unrelated to the current document.\n"
@@ -427,6 +523,121 @@ namespace OfficeCopilot.Agent.Runtime.Turn
                 .ToList();
 
             return message;
+        }
+
+        private static void AppendHistoricalAttachmentParts(
+            ModelClientMessage userModelMessage,
+            BrokerConversationMessage message,
+            AttachmentContextOptions attachmentContext,
+            ref int imageReplayRemaining)
+        {
+            if (userModelMessage == null
+                || message == null
+                || message.Attachments == null
+                || message.Attachments.Count == 0)
+            {
+                return;
+            }
+
+            var parts = userModelMessage.ContentParts ?? new List<ModelClientMessageContentPart>();
+            var hasTextPart = parts.Any(part => part != null
+                && (string.Equals(part.Type, "input_text", StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(part.Type, "text", StringComparison.OrdinalIgnoreCase))
+                && !string.IsNullOrWhiteSpace(part.Text));
+            if (!hasTextPart)
+            {
+                parts.Insert(0, new ModelClientMessageContentPart
+                {
+                    Type = "input_text",
+                    Text = userModelMessage.Content ?? string.Empty
+                });
+                hasTextPart = true;
+            }
+
+            foreach (var attachment in message.Attachments)
+            {
+                if (!AttachmentContextBuilder.IsImageReference(attachment))
+                {
+                    continue;
+                }
+
+                var displayName = string.IsNullOrWhiteSpace(attachment.DisplayName)
+                    ? attachment.ReferenceId
+                    : attachment.DisplayName.Trim();
+                if (!attachmentContext.SupportsImageInput)
+                {
+                    parts.Add(new ModelClientMessageContentPart
+                    {
+                        Type = "input_text",
+                        Text = "[Image attachment omitted: the current model does not support image input. "
+                            + displayName + " referenceId=" + attachment.ReferenceId + "]"
+                    });
+                    continue;
+                }
+
+                if (imageReplayRemaining <= 0)
+                {
+                    parts.Add(new ModelClientMessageContentPart
+                    {
+                        Type = "input_text",
+                        Text = "[Image attachment omitted: per-turn image replay limit reached. "
+                            + displayName + " referenceId=" + attachment.ReferenceId + "]"
+                    });
+                    continue;
+                }
+
+                if (attachmentContext.Store == null)
+                {
+                    parts.Add(new ModelClientMessageContentPart
+                    {
+                        Type = "input_text",
+                        Text = "[Image attachment unavailable: persistent attachment store is not configured. "
+                            + displayName + " referenceId=" + attachment.ReferenceId + "]"
+                    });
+                    continue;
+                }
+
+                byte[] imageBytes;
+                string errorCode;
+                string errorMessage;
+                if (!attachmentContext.Store.TryReadBlob(
+                        attachment.AttachmentId,
+                        out imageBytes,
+                        out errorCode,
+                        out errorMessage)
+                    || imageBytes == null
+                    || imageBytes.Length == 0)
+                {
+                    parts.Add(new ModelClientMessageContentPart
+                    {
+                        Type = "input_text",
+                        Text = "[Image attachment unavailable: " + displayName
+                            + " referenceId=" + attachment.ReferenceId
+                            + " could not be restored (" + (errorCode ?? "attachment.unavailable") + ").]"
+                    });
+                    continue;
+                }
+
+                var mediaType = string.IsNullOrWhiteSpace(attachment.MediaType)
+                    ? "image/png"
+                    : attachment.MediaType.Trim();
+                parts.Add(new ModelClientMessageContentPart
+                {
+                    Type = "input_text",
+                    Text = "Restored image attachment from an earlier turn: " + displayName
+                        + " [referenceId=" + attachment.ReferenceId + "]"
+                });
+                parts.Add(new ModelClientMessageContentPart
+                {
+                    Type = "input_image",
+                    MediaType = mediaType,
+                    FileName = displayName,
+                    FileContentBase64 = Convert.ToBase64String(imageBytes)
+                });
+                imageReplayRemaining--;
+            }
+
+            userModelMessage.ContentParts = parts;
         }
 
         internal static IList<AgentBrokerInputContentPart> DeserializeBrokerInputContentParts(string json)
