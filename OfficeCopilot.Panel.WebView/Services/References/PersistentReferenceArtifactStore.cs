@@ -18,7 +18,10 @@ namespace OfficeCopilot.Panel.WebView.Services.References
             out string errorMessage);
     }
 
-    internal sealed class PersistentReferenceArtifactStore : IReferenceArtifactStore, IReferenceArtifactStoreWithDiagnostics
+    internal sealed class PersistentReferenceArtifactStore :
+        IReferenceArtifactStore,
+        IAttachmentWorkingCopyStore,
+        IReferenceArtifactStoreWithDiagnostics
     {
         private readonly Func<string> _hostApplicationNameProvider;
         private readonly Func<string> _rootDirectoryProvider;
@@ -122,6 +125,37 @@ namespace OfficeCopilot.Panel.WebView.Services.References
             string errorCode;
             string errorMessage;
             return TryGetDetailed(conversationId, referenceId, out reference, out errorCode, out errorMessage);
+        }
+
+        public bool TryPrepareWorkingCopy(
+            string conversationId,
+            string referenceId,
+            out string workingPath,
+            out string displayName,
+            out string errorCode,
+            out string errorMessage)
+        {
+            workingPath = string.Empty;
+            displayName = string.Empty;
+            PreparedReference reference;
+            if (!TryGetDetailed(conversationId, referenceId, out reference, out errorCode, out errorMessage)
+                || reference == null)
+            {
+                return false;
+            }
+
+            if (!GetStore().TryPrepareWorkingCopy(
+                    conversationId,
+                    referenceId,
+                    out workingPath,
+                    out errorCode,
+                    out errorMessage))
+            {
+                return false;
+            }
+
+            displayName = reference.DisplayName ?? string.Empty;
+            return true;
         }
 
         public bool TryGetDetailed(

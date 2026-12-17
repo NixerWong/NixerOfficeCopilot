@@ -4,6 +4,7 @@ using OfficeCopilot.Diagnostics;
 using OfficeCopilot.Diagnostics.Logging;
 using OfficeCopilot.Host.Abstractions;
 using OfficeCopilot.HostBridge.Server;
+using OfficeCopilot.Panel.Abstractions;
 using OfficeCopilot.Panel.WebView.Services;
 using OfficeCopilot.Panel.WebView.Services.References;
 using OfficeCopilot.Settings;
@@ -274,7 +275,13 @@ namespace OfficeCopilot.Panel.WebView.Composition
                 panelControl = new CopilotPanelControl(settingsStore, panelLogger);
                 StartupTimingLog.Mark("ensurepane-panel-created");
                 services.AddService<OfficeCopilot.Panel.Abstractions.IReferenceArtifactStore>(panelControl.ReferenceArtifactStore);
+                var workingCopyStore = panelControl.ReferenceArtifactStore as IAttachmentWorkingCopyStore;
+                if (workingCopyStore != null)
+                {
+                    services.AddService<IAttachmentWorkingCopyStore>(workingCopyStore);
+                }
                 registry.Register(new GetReferenceContentTool());
+                registry.Register(new PrepareAttachmentEditTool());
                 panelControl.HostAdapter = hostAdapter;
                 panelControl.AgentServices = services;
                 panelControl.ToolRegistry = registry;

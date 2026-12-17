@@ -56,6 +56,110 @@ namespace OfficeCopilot.Agent.Persistence.Attachments
             get { return _attachmentsRoot; }
         }
 
+        /// <summary>
+        /// Creates or reopens a conversation-scoped editable copy without changing the snapshot.
+        /// </summary>
+        public bool TryPrepareWorkingCopy(
+            string conversationId,
+            string referenceId,
+            out string workingPath,
+            out string errorCode,
+            out string errorMessage)
+        {
+            workingPath = string.Empty;
+            errorCode = string.Empty;
+            errorMessage = string.Empty;
+
+            if (string.IsNullOrWhiteSpace(conversationId))
+            {
+                errorCode = ReferenceNotFoundErrorCode;
+                errorMessage = "A conversationId is required to prepare an attachment.";
+                return false;
+            }
+
+            AgentAttachmentReference reference;
+            if (!TryGetReference(conversationId, referenceId, out reference, out errorCode, out errorMessage))
+            {
+                return false;
+            }
+
+            var extension = (reference.FileExtension ?? string.Empty).Trim().ToLowerInvariant();
+            if (extension != ".docx" && extension != ".xlsx" && extension != ".pptx")
+            {
+                errorCode = "attachment.unsupported_edit_format";
+                errorMessage = "Only .docx, .xlsx and .pptx attachments can be prepared for editing.";
+                return false;
+            }
+
+            byte[] snapshot;
+            if (!TryReadBlob(reference.AttachmentId, out snapshot, out errorCode, out errorMessage))
+            {
+                return false;
+            }
+
+            var conversationKey = ComputeSha256Hex(Encoding.UTF8.GetBytes(conversationId.Trim().ToUpperInvariant()));
+            var workspaceKey = ComputeSha256Hex(Encoding.UTF8.GetBytes(
+                conversationKey + ":" + reference.ReferenceId.Trim().ToUpperInvariant()
+                + ":" + reference.AttachmentId)).Substring(0, 32);
+            var directory = Path.Combine(_attachmentsRoot, "workspaces", workspaceKey);
+            var path = Path.Combine(directory, "attachment" + extension);
+            var marker = Path.Combine(directory, "initialized");
+            string tempPath = null;
+            try
+            {
+                Directory.CreateDirectory(directory);
+                if (!File.Exists(path))
+                {
+                    if (File.Exists(marker))
+                    {
+                        errorCode = "attachment.working_copy_missing";
+                        errorMessage = "The existing attachment working copy is missing.";
+                        return false;
+                    }
+
+                    tempPath = Path.Combine(directory, Guid.NewGuid().ToString("N") + ".tmp");
+                    using (var stream = new FileStream(tempPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                    {
+                        stream.Write(snapshot, 0, snapshot.Length);
+                        stream.Flush(true);
+                    }
+
+                    try
+                    {
+                        File.Move(tempPath, path);
+                        tempPath = null;
+                    }
+                    catch (IOException)
+                    {
+                        if (!File.Exists(path))
+                        {
+                            throw;
+                        }
+                    }
+                }
+
+                using (new FileStream(marker, FileMode.OpenOrCreate, FileAccess.Write, FileShare.ReadWrite))
+                {
+                }
+
+                workingPath = path;
+                return true;
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+            {
+                errorCode = IoFailedErrorCode;
+                errorMessage = "The attachment working copy could not be prepared: " + ex.Message;
+                return false;
+            }
+            finally
+            {
+                if (tempPath != null && File.Exists(tempPath))
+                {
+                    File.Delete(tempPath);
+                }
+            }
+        }
+
         public static string ResolveAttachmentsRoot(string rootDirectory, string hostApplicationName)
         {
             var scope = ConversationScope.ResolveHostScope(hostApplicationName);

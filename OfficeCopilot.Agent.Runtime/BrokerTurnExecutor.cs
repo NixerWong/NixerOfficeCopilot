@@ -1615,9 +1615,11 @@ namespace OfficeCopilot.Agent.Runtime
 
         private async Task<ToolExecutionOutcome> ExecuteToolCallAsync(BrokerTurnContext context, BrokerConversationState conversation, PlannedToolCall call, HostContextSnapshotDto snapshot, IReadOnlyDictionary<string, HostBridgeToolDescriptor> toolCatalog, RuntimeSkillPlan skillPlan, string rejectionMessage = null, string rejectionErrorCode = "ppt.build_confirmation_required")
         {
-            var request = context.Request; var ebp = BackupPathManager.GetRequestBackupPath(request);
+            var request = context.Request;
             var emitter = CreateTurnEmitter(context, conversation, request);
             var requiresBackup = BackupPathManager.ToolRequiresBackup(call, toolCatalog);
+            var usesHostDocumentBackup = BackupPathManager.UsesHostDocumentBackup(call, toolCatalog);
+            var ebp = usesHostDocumentBackup ? BackupPathManager.GetRequestBackupPath(request) : string.Empty;
             var pendingStep = skillPlan == null ? null : skillPlan.GetCurrentExecutionStep();
             if (string.IsNullOrWhiteSpace(rejectionMessage)
                 && SkillPlanSupport.ShouldBlockWriteForPendingVerification(
@@ -1689,7 +1691,7 @@ namespace OfficeCopilot.Agent.Runtime
 
             if (string.IsNullOrWhiteSpace(outcome.BackupPath)) outcome.BackupPath = ebp;
             else if (!string.IsNullOrWhiteSpace(ebp) && !string.Equals(outcome.BackupPath, ebp, StringComparison.OrdinalIgnoreCase)) { outcome.Content = BackupPathManager.ReplaceBackupNoticePath(outcome.Content, outcome.BackupPath, ebp); outcome.BackupPath = ebp; }
-            if (request != null && string.IsNullOrWhiteSpace(ebp) && !string.IsNullOrWhiteSpace(outcome.BackupPath)) BackupPathManager.SetRequestBackupPath(request, outcome.BackupPath);
+            if (usesHostDocumentBackup && request != null && string.IsNullOrWhiteSpace(ebp) && !string.IsNullOrWhiteSpace(outcome.BackupPath)) BackupPathManager.SetRequestBackupPath(request, outcome.BackupPath);
             var persistedToolContent = outcome.Success
                 ? (outcome.Content ?? string.Empty)
                 : BuildToolMessageContent(outcome);

@@ -202,7 +202,7 @@ namespace NixerWordCopilot
             }
             catch { /* fall through */ }
 
-            return "2.4.61030";
+            return "2.5.61217";
         }
     }
 }

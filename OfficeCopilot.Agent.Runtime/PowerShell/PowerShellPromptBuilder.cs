@@ -20,6 +20,7 @@ namespace OfficeCopilot.Agent.Runtime.PowerShell
             sb.AppendLine("Executes a given PowerShell command with optional timeout. Working directory persists between commands; shell state (variables, functions) does not.");
             sb.AppendLine();
             sb.AppendLine("IMPORTANT: This tool is for local shell operations via PowerShell: git, build tools, process/system queries, and general file-system tasks. For Office document content, prefer the available Office tools (excel_*, word_*, ppt_*, office_file_read, openxml_file_*) and attachment tools (get_reference_content) instead of opening Office files through PowerShell or COM.");
+            sb.AppendLine("For editing an Office attachment, call attachment_prepare_edit with the exact referenceId and use the returned filePath with the shared Office file tools. Do not search for the attachment by filename.");
             sb.AppendLine();
 
             // Edition-specific syntax guidance

@@ -29,6 +29,23 @@ namespace OfficeCopilot.Agent.Runtime.Turn
                 && definition.RequiresBackup;
         }
 
+        public static bool UsesHostDocumentBackup(
+            PlannedToolCall call,
+            IReadOnlyDictionary<string, HostBridgeToolDescriptor> toolCatalog)
+        {
+            if (!ToolRequiresBackup(call, toolCatalog))
+            {
+                return false;
+            }
+
+            var toolName = call.ToolName ?? string.Empty;
+            return !(toolName.StartsWith("openxml_file_", StringComparison.OrdinalIgnoreCase)
+                || toolName.StartsWith("office_file_", StringComparison.OrdinalIgnoreCase)
+                || toolName.StartsWith("excel_file_", StringComparison.OrdinalIgnoreCase)
+                || toolName.StartsWith("word_file_", StringComparison.OrdinalIgnoreCase)
+                || toolName.StartsWith("ppt_file_", StringComparison.OrdinalIgnoreCase));
+        }
+
         /// <summary>从请求的 Metadata 中读取当前备份路径。</summary>
         public static string GetRequestBackupPath(AgentBrokerTurnRequest request)
         {

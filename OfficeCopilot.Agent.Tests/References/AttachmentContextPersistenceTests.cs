@@ -131,6 +131,77 @@ namespace OfficeCopilot.Agent.Tests.References
         }
 
         [TestMethod]
+        public void WorkingCopy_ReopensEditedCopyWithoutChangingSnapshot()
+        {
+            var store = new PersistentAttachmentStore(_root, "Word");
+            var original = new byte[] { 1, 2, 3 };
+            var reference = store.CommitReference("conv-1", BuildWriteRequest("ref-1", "msg-1", "book.xlsx", original, extension: ".xlsx"));
+            store.SaveConversationReferences("conv-1", new[] { reference });
+
+            Assert.IsTrue(store.TryPrepareWorkingCopy("conv-1", "ref-1", out var path, out var errorCode, out var errorMessage), errorMessage);
+            CollectionAssert.AreEqual(original, File.ReadAllBytes(path));
+            File.WriteAllBytes(path, new byte[] { 4, 5 });
+
+            var reloaded = new PersistentAttachmentStore(_root, "Word");
+            Assert.IsTrue(reloaded.TryPrepareWorkingCopy("conv-1", "ref-1", out var reopened, out errorCode, out errorMessage), errorMessage);
+            Assert.AreEqual(path, reopened);
+            CollectionAssert.AreEqual(new byte[] { 4, 5 }, File.ReadAllBytes(reopened));
+            Assert.IsTrue(reloaded.TryReadBlob(reference.AttachmentId, out var snapshot, out errorCode, out errorMessage), errorMessage);
+            CollectionAssert.AreEqual(original, snapshot);
+
+            File.Delete(path);
+            Assert.IsFalse(reloaded.TryPrepareWorkingCopy("conv-1", "ref-1", out reopened, out errorCode, out errorMessage));
+            Assert.AreEqual("attachment.working_copy_missing", errorCode);
+        }
+
+        [TestMethod]
+        public void WorkingCopy_IsolatesReferencesAndRejectsUnsupportedOrCorruptSnapshots()
+        {
+            var store = new PersistentAttachmentStore(_root, "PowerPoint");
+            var first = store.CommitReference("conv-1", BuildWriteRequest("ref-1", "msg-1", "same.docx", new byte[] { 1 }, extension: ".docx"));
+            var second = store.CommitReference("conv-1", BuildWriteRequest("ref-2", "msg-1", "same.docx", new byte[] { 2 }, extension: ".docx"));
+            var unsupported = store.CommitReference("conv-1", BuildWriteRequest("ref-3", "msg-1", "old.doc", new byte[] { 3 }, extension: ".doc"));
+            store.SaveConversationReferences("conv-1", new[] { first, second, unsupported });
+
+            Assert.IsTrue(store.TryPrepareWorkingCopy("conv-1", "ref-1", out var firstPath, out var errorCode, out var errorMessage), errorMessage);
+            Assert.IsTrue(store.TryPrepareWorkingCopy("conv-1", "ref-2", out var secondPath, out errorCode, out errorMessage), errorMessage);
+            Assert.AreNotEqual(firstPath, secondPath);
+            Assert.IsFalse(store.TryPrepareWorkingCopy("conv-1", "ref-3", out _, out errorCode, out errorMessage));
+            Assert.AreEqual("attachment.unsupported_edit_format", errorCode);
+            Assert.IsFalse(store.TryPrepareWorkingCopy("other", "ref-1", out _, out errorCode, out errorMessage));
+            Assert.AreEqual(PersistentAttachmentStore.ReferenceNotFoundErrorCode, errorCode);
+
+            var blob = store.GetBlobPathForAttachment(first.AttachmentId, out var exists);
+            Assert.IsTrue(exists);
+            File.WriteAllBytes(blob, new byte[] { 9 });
+            Assert.IsFalse(store.TryPrepareWorkingCopy("conv-1", "ref-1", out _, out errorCode, out errorMessage));
+            Assert.AreEqual(PersistentAttachmentStore.IntegrityFailedErrorCode, errorCode);
+        }
+
+        [TestMethod]
+        public void WorkingCopy_SupportsEachOfficeHostAndFormat()
+        {
+            foreach (var host in new[] { "Word", "Excel", "PowerPoint" })
+            {
+                var store = new PersistentAttachmentStore(_root, host);
+                foreach (var extension in new[] { ".docx", ".xlsx", ".pptx" })
+                {
+                    var referenceId = "ref-" + extension;
+                    var reference = store.CommitReference(
+                        "conv-1",
+                        BuildWriteRequest(referenceId, "msg-1", "attachment" + extension, new byte[] { 1, 2 }, extension: extension));
+                    store.SaveConversationReferences("conv-1", new[] { reference });
+
+                    Assert.IsTrue(
+                        store.TryPrepareWorkingCopy("conv-1", referenceId, out var path, out var errorCode, out var errorMessage),
+                        host + " " + extension + ": " + errorMessage);
+                    Assert.AreEqual(extension, Path.GetExtension(path));
+                    CollectionAssert.AreEqual(new byte[] { 1, 2 }, File.ReadAllBytes(path));
+                }
+            }
+        }
+
+        [TestMethod]
         public void PersistentReferenceArtifactStore_ResolvesChunksFromSnapshotAfterOriginalIsRemoved()
         {
             var originalPath = Path.Combine(_root, "original.txt");

@@ -22,6 +22,7 @@ namespace OfficeCopilot.Agent.Tests.OpenXml
             "openxml_file_create",
             "openxml_file_merge",
             "office_file_read",
+            "office_file_restore_backup",
             "excel_file_read_range",
             "excel_file_read_table",
             "excel_file_read_chart",
@@ -102,6 +103,52 @@ namespace OfficeCopilot.Agent.Tests.OpenXml
             gate.SetMode(PermissionMode.Plan);
             Assert.IsTrue(gate.CanExecute(definition.Name, definition.IsReadOnly));
             Assert.IsFalse(gate.CanExecute("word_file_toc", false));
+        }
+
+        [TestMethod]
+        public void OfficeFileBackupStore_RestoresRecordedTargetAndPreservesCurrentVersion()
+        {
+            var targetPath = Path.Combine(_root, "book.xlsx");
+            var original = new byte[] { 1, 2, 3 };
+            File.WriteAllBytes(targetPath, original);
+            var backupPath = OfficeFileBackupStore.CreateBackup(targetPath, "Word", "conversation-1", "message-1", "excel_file_write_range");
+            CollectionAssert.AreEqual(original, File.ReadAllBytes(backupPath));
+            Assert.IsTrue(OfficeFileBackupStore.IsManagedBackupPath(backupPath));
+            Assert.IsFalse(OfficeFileBackupStore.IsManagedBackupPath(targetPath));
+
+            var current = new byte[] { 7, 8, 9 };
+            File.WriteAllBytes(targetPath, current);
+            Assert.IsTrue(OfficeFileBackupStore.TryGetTargetPath(backupPath, out var recordedTarget, out var errorMessage), errorMessage);
+            Assert.AreEqual(targetPath, recordedTarget);
+
+            Assert.IsTrue(
+                OfficeFileBackupStore.TryRestore(backupPath, out var restoredTarget, out var safetyBackupPath, out errorMessage),
+                errorMessage);
+            Assert.AreEqual(targetPath, restoredTarget);
+            CollectionAssert.AreEqual(original, File.ReadAllBytes(targetPath));
+            Assert.IsTrue(File.Exists(safetyBackupPath));
+            CollectionAssert.AreEqual(current, File.ReadAllBytes(safetyBackupPath));
+
+            File.Delete(backupPath + ".json");
+            File.Delete(backupPath);
+            File.Delete(safetyBackupPath + ".json");
+            File.Delete(safetyBackupPath);
+        }
+
+        [TestMethod]
+        public void OfficeFileBackupStore_RejectsUntrackedOrTamperedBackups()
+        {
+            var targetPath = Path.Combine(_root, "book.xlsx");
+            File.WriteAllBytes(targetPath, new byte[] { 1, 2, 3 });
+            var backupPath = OfficeFileBackupStore.CreateBackup(targetPath, "Excel", "conversation-2", "message-2", "excel_file_write_range");
+            File.WriteAllBytes(backupPath, new byte[] { 4, 5, 6 });
+
+            Assert.IsFalse(OfficeFileBackupStore.TryGetTargetPath(backupPath, out var ignoredTarget, out var errorMessage));
+            StringAssert.Contains(errorMessage, "integrity");
+            Assert.IsFalse(OfficeFileBackupStore.TryGetTargetPath(targetPath, out ignoredTarget, out errorMessage));
+
+            File.Delete(backupPath + ".json");
+            File.Delete(backupPath);
         }
 
         [TestMethod]

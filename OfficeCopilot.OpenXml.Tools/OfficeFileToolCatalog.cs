@@ -17,6 +17,7 @@ namespace OfficeCopilot.OpenXml.Tools
                 new OpenXmlFileCreateTool(),
                 new OpenXmlFileMergeTool(),
                 new OfficeFileReadTool(),
+                new OfficeFileRestoreBackupTool(),
                 new ExcelFileReadRangeTool(),
                 new ExcelFileReadTableTool(),
                 new ExcelFileReadChartTool(),

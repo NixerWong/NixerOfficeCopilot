@@ -131,6 +131,7 @@
     <Compile Include="Services\References\AttachmentFileTypes.cs" />
     <Compile Include="Services\References\NativeAttachmentContentBuilder.cs" />
     <Compile Include="Services\References\GetReferenceContentTool.cs" />
+    <Compile Include="Services\References\PrepareAttachmentEditTool.cs" />
     <Compile Include="Services\References\PdfToPngConverter.cs" />
     <Compile Include="Services\References\VisualFallbackRenderer.cs" />
     <Compile Include="Services\References\ReferencePipeline.cs" />
@@ -156,6 +157,7 @@
       <Project>{AB0DA481-F0B4-4BEC-8474-5251B9264873}</Project>
       <Name>OfficeCopilot.HostBridge.Server</Name>
     </ProjectReference>
+    <ProjectReference Include="..\OfficeCopilot.OpenXml.Tools\OfficeCopilot.OpenXml.Tools.csproj" />
     <ProjectReference Include="..\OfficeCopilot.Panel.Abstractions\OfficeCopilot.Panel.Abstractions.csproj">
       <Project>{A4A31D20-4EE2-4EAA-B139-4F2B9A0C1A01}</Project>
       <Name>OfficeCopilot.Panel.Abstractions</Name>
@@ -195,10 +197,10 @@
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.Bcl.AsyncInterfaces">
-      <Version>10.0.7</Version>
+      <Version>10.0.16</Version>
     </PackageReference>
     <PackageReference Include="Microsoft.Extensions.Logging.Abstractions">
-      <Version>10.0.5</Version>
+      <Version>10.0.7</Version>
     </PackageReference>
     <PackageReference Include="Microsoft.Web.WebView2">
       <Version>1.0.3537.50</Version>
@@ -207,7 +209,10 @@
       <Version>13.0.4</Version>
     </PackageReference>
     <PackageReference Include="SQLitePCLRaw.lib.e_sqlite3">
-      <Version>2.1.12</Version>
+      <Version>2.1.14</Version>
+    </PackageReference>
+    <PackageReference Include="System.Diagnostics.DiagnosticSource">
+      <Version>10.0.7</Version>
     </PackageReference>
     <PackageReference Include="System.Text.Json">
       <Version>10.0.16</Version>

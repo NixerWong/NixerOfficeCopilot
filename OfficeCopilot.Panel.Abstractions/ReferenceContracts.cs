@@ -188,4 +188,15 @@ namespace OfficeCopilot.Panel.Abstractions
 
         IReadOnlyList<PreparedReference> GetAll(string conversationId);
     }
+
+    public interface IAttachmentWorkingCopyStore
+    {
+        bool TryPrepareWorkingCopy(
+            string conversationId,
+            string referenceId,
+            out string workingPath,
+            out string displayName,
+            out string errorCode,
+            out string errorMessage);
+    }
 }

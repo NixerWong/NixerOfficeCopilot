@@ -21,7 +21,7 @@
     <Company>Nixer</Company>
     <Product>Nixer Office Copilot</Product>
     <Copyright>Copyright © Nixer</Copyright>
-    <NixerProductVersion>2.4.61030</NixerProductVersion>
+    <NixerProductVersion>2.5.61217</NixerProductVersion>
     <Version>$(NixerProductVersion)</Version>
   </PropertyGroup>
 

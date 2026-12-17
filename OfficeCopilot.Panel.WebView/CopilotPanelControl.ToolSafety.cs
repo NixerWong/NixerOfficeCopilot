@@ -2,6 +2,7 @@ using Newtonsoft.Json.Linq;
 using OfficeCopilot.Agent.Abstractions;
 using OfficeCopilot.Agent.Client;
 using OfficeCopilot.Host.Abstractions;
+using OfficeCopilot.OpenXml.Tools;
 using OfficeCopilot.Panel.WebView.Services;
 using OfficeCopilot.Localization;
 using OfficeCopilot.Settings.Abstractions;
@@ -344,6 +345,12 @@ namespace OfficeCopilot.Panel.WebView
                 return;
             }
 
+            if (OfficeFileBackupStore.IsManagedBackupPath(backupPath))
+            {
+                RestoreOfficeFileBackup(backupPath);
+                return;
+            }
+
             var host = AgentServices == null
                 ? null
                 : (AgentServices.GetService(typeof(IDocumentRestoreHostAdapter)) as IDocumentRestoreHostAdapter)
@@ -381,6 +388,52 @@ namespace OfficeCopilot.Panel.WebView
                         result.Message ?? string.Empty,
                         "\r\n",
                         result.RestoredPath ?? string.Empty),
+                    LocalizationService.Get("Web.panel.restore"),
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Information);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(this, ex.Message, LocalizationService.Get("Web.panel.restore"), MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+        }
+
+        private void RestoreOfficeFileBackup(string backupPath)
+        {
+            string targetPath;
+            string errorMessage;
+            if (!OfficeFileBackupStore.TryGetTargetPath(backupPath, out targetPath, out errorMessage))
+            {
+                MessageBox.Show(this, errorMessage, LocalizationService.Get("Web.panel.restore"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            var confirmationDetails = "目标文件: " + targetPath + "\r\n备份文件: " + backupPath;
+            var confirmed = MessageBox.Show(
+                this,
+                LocalizationService.Format("Web.panel.restoreDetailedConfirm", "\r\n", confirmationDetails),
+                LocalizationService.Get("Web.panel.restore"),
+                MessageBoxButtons.OKCancel,
+                MessageBoxIcon.Question);
+            if (confirmed != DialogResult.OK)
+            {
+                return;
+            }
+
+            try
+            {
+                string restoredPath;
+                string safetyBackupPath;
+                if (!OfficeFileBackupStore.TryRestore(backupPath, out restoredPath, out safetyBackupPath, out errorMessage))
+                {
+                    MessageBox.Show(this, errorMessage, LocalizationService.Get("Web.panel.restore"), MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    return;
+                }
+
+                var resultMessage = "文件级备份已恢复。恢复前安全备份: " + safetyBackupPath;
+                MessageBox.Show(
+                    this,
+                    LocalizationService.Format("Web.panel.restoreResult", resultMessage, "\r\n", restoredPath),
                     LocalizationService.Get("Web.panel.restore"),
                     MessageBoxButtons.OK,
                     MessageBoxIcon.Information);
